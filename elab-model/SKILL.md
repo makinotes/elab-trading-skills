@@ -1,20 +1,21 @@
 ---
 name: elab-model
 description: |
-  EdgeLab · 用可审计公式计算 EV、Kelly 仓位、策略结构数学（bull put spread 等）、组合保证金压力与历史类比，以及情景 DCF、反向 DCF 与估值锚点对照。触发：/elab-model、「算EV」「期望收益」「Kelly」「策略数学」「这单结构怎么样」「收得薄不薄」「保证金缓冲」「再跌多少会追保」「历史上类似情况」「抄底胜率赔率」「组合重演」「算估值」「DCF」「反向DCF」「这个价格隐含了什么」「值多少钱」「目标价对比」
-  EdgeLab · Auditable-formula model layer: EV, Kelly sizing, options strategy math, portfolio margin stress and historical analogs, scenario / reverse DCF and valuation anchors. Trigger: /elab-model, "calculate EV", "expected value", "Kelly", "strategy math", "how does this structure look", "margin buffer", "how far until a margin call", "historical analogs", "portfolio replay", "DCF", "reverse DCF", "what does this price imply", "compare price targets"
+  EdgeLab · 用可审计公式计算 EV、Kelly 仓位、策略结构数学（bull put spread 等）、组合保证金压力与历史类比、VIX 波动率分档与历史重演，以及情景 DCF、反向 DCF 与估值锚点对照。触发：/elab-model、「算EV」「期望收益」「Kelly」「策略数学」「这单结构怎么样」「收得薄不薄」「保证金缓冲」「再跌多少会追保」「历史上类似情况」「抄底胜率赔率」「组合重演」「VIX 在哪一档」「VIX 分档回测」「算估值」「DCF」「反向DCF」「这个价格隐含了什么」「值多少钱」「目标价对比」
+  EdgeLab · Auditable-formula model layer: EV, Kelly sizing, options strategy math, portfolio margin stress and historical analogs, VIX bands and their historical replay, scenario / reverse DCF and valuation anchors. Trigger: /elab-model, "calculate EV", "expected value", "Kelly", "strategy math", "how does this structure look", "margin buffer", "how far until a margin call", "historical analogs", "portfolio replay", "which VIX band", "VIX band backtest", "DCF", "reverse DCF", "what does this price imply", "compare price targets"
 author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.4.1
-last_updated: 2026-11-27
+version: 0.5.0
+last_updated: 2026-12-05
 visibility: public
 requires:
   - "scripts/ev_model.py 与 scripts/strategy_models.py 必须同处 scripts/ 目录（跨脚本 import 依赖，strategy_models 通过 sys.path.insert + import ev_model 串联，不用 subprocess）"
   - "scripts/portfolio_stress.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON / CSV，不联网"
   - "scripts/valuation.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON，不联网"
   - "scripts/options_desk.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON，不联网"
+  - "scripts/vol_regime.py 独立运行，不 import 其他脚本；只读用户提供的本地 CSV / JSON，不联网"
 outputs:
   - "脚本 stdout：JSON（AI 只读不改）"
   - "调用方 AI 输出：人话解读（须过 _shared/schema.md §三 标签 lint）"
@@ -60,8 +61,9 @@ outputs:
 | 算估值 / DCF / 值多少钱 | `valuation.py dcf` | 用户定义的条件情景（如保守/基准/乐观），EV 到股权的桥、终值占比、折现率×永续增长网格 | 免费·纯本地计算 |
 | 共识价、投行目标价和自己算的对比 | `valuation.py anchors` | 三类锚点逐行并列（不取平均），附日期、证据级别、与参考价的差距；可直接接 dcf 输出 | 免费·纯本地计算 |
 | 期权单子对照自己的规则 / 移仓 / 被行权 / 保证金 | `options_desk.py check / roll / assign / margin` | 多腿到期与持有期盈亏（Black-Scholes）、规则逐条核对、移仓净收付与新最多亏、接盘现金与实际成本、Reg-T 保证金估算；由 `elab-options` 编排与输出（registry §八） | 免费·纯本地计算 |
+| VIX 现在在我的分档规则里是哪一档 / 同一档历史上之后怎样 / 把分档轮动放回历史 | `vol_regime.py regime / replay` | 按用户阈值划分 VIX 档位（可加 VIX / VIX3M 比值）、在档天数与最近换档、同档之后 21 / 63 日分布；多方案历史重演，含样本内外、压力区间与阈值敏感性；由 `elab-strategy` 编排与输出（registry §九） | 免费·纯本地计算 |
 
-> 不在此做：精确希腊值/期权定价（需 py_vollib，违反无 pip 原则）；组合级 VaR 与相关性矩阵；实时信号；行情抓取（`portfolio_stress.py` 只读用户或券商连接层提供的本地文件）。
+> 不在此做：精确希腊值/期权定价（需 py_vollib，违反无 pip 原则）；组合级 VaR 与相关性矩阵；实时信号；行情抓取（`portfolio_stress.py`、`vol_regime.py` 只读用户或券商连接层提供的本地文件）。
 
 > **回测说明**：回测请求/结果协议见 `scripts/backtest_protocol.md`。会员注意：quant-engine 实现（数据管道、防过拟合执行）不随 elab-skills 分发，运行回测需自备数据管道并按协议格式输出结果 JSON。
 

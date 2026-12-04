@@ -10,8 +10,8 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.1.1"
-  last_updated: "2026-11-27"
+  version: "0.1.2"
+  last_updated: "2026-12-05"
   visibility: "public"
   requires: '["elab-model/scripts/options_desk.py", "_shared/schema.md", "_shared/broker-connectors.md（可选：读期权链与持仓）", "elab-trade playbook（可选：规则出处）"]'
   outputs: '["<状态根>/options/rules/<时间戳>.json（用户确认的规则）"]'
@@ -35,7 +35,7 @@ metadata:
 
 管用户自己的期权单子：开仓前把这张单子和他自己的规则对一遍，持仓时把移仓、被行权、保证金算清楚。所有数字由 `elab-model/scripts/options_desk.py` 算（公式见 `elab-model/references/model-registry.md §八`），你只组装输入、复制脚本排好的输出、写一句人话回答。
 
-不讲期权课（系统教学走 EdgeLab 课件），不选标的、不选合约、不判断方向，不说「稳赚 / 套利」。
+不讲期权课（系统教学走 EdgeLab 课件；策略结构与失效条件见 `elab-strategy`），不选标的、不选合约、不判断方向，不说「稳赚 / 套利」。
 
 ## 一、做什么、交给谁
 
@@ -49,13 +49,14 @@ metadata:
 | IV 高不高、期限结构、财报前后 IV | `elab-research` 波动率研究 |
 | Delta、IV、移仓等概念是什么意思 | `elab-deconstruct` |
 | 期权交易复盘、按结构统计胜率 | `elab-trade` Mode B |
-| 该选哪种结构、铁鹰、日历价差 | 还没做；五种基础结构的到期数学可用 `elab-model strategy_models.py`，选择由用户自己做 |
+| 某个策略怎么搭、什么时候失效、开之前要核对什么 | `elab-strategy` 读对应卡片；选哪种结构由用户自己做 |
+| 铁鹰、日历价差等还没有卡片的结构 | 直说还没有；同一到期日的多腿仍可用本 Skill 的 check 算到期盈亏，不同到期日不支持 |
 | 能不能开、该不该平、给我个行权价 | 按 §四 施压规则回应，不给答案；需要梳理决定时转 `elab-diagnosis` |
 
 ## 二、规则文件（用户自己的）
 
 - **位置**：`<状态根>/options/rules/<YYYYMMDD-HHMMSS>.json`，最新时间戳为当前版本；用户指定文件时用指定文件。只新建、不覆盖，改规则就存一个新版本，旧版本保留。
-- **来源**：用户口述、他的 playbook 或交易规则文档。逐条复述给用户确认后再写；用户没说的项不写，不补默认值，不套用任何示例或作者本人的参数。
+- **来源**：用户口述、他的 playbook 或交易规则文档。逐条复述给用户确认后再写；用户没说的项不写，不补默认值，不套用任何示例或作者本人的参数。用户还没有规则、但说了要做哪个策略时，可以按 `elab-strategy` 对应卡片的「开之前要核对的数」逐条问他要参数；卡片不提供参数值。请用户确认时，先用 JSON 代码块给出将要写入的完整内容（只含用户说过的字段），再用一两句复述，不只给表格。
 - **字段**（脚本认识的；其他内容可以写在 `note` 里，脚本会列为「还不会自动核对」）：
 
 | 位置 | 字段 | 含义 |

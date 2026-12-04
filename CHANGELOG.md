@@ -2,6 +2,13 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-05 · EdgeLab Trading Skills 0.9.0 预发布：策略卡库与 VIX 波动率分档
+
+- **elab-strategy 0.1.0（新 Skill）** — 按编号查策略卡：结构、到期盈亏公式、靠什么赚钱、适用与失效条件、开之前要核对的数，以及交给哪个 Skill 去核对或计算。全部 54 个编号与收录状态见 `elab-strategy/references/index.md`；首批上线 3 张卡：B02 牛市认沽价差、A05 现金担保卖 Put、F02 VIX 波动率分档。卡片只写结构和参数位，不带任何人的参数、业绩或持仓；未上线的编号直说还没有，不现编内容。输出格式固定：先一句人话回答，再给卡片内容，收尾句不变；施压时不给方向、阈值或行权价。
+- **elab-model 0.5.0** — 新增 `scripts/vol_regime.py`（纯标准库、只读本地 CSV / JSON）：`regime` 按用户阈值判断 VIX 档位（可加 VIX / VIX3M 比值与换档确认天数），给出在档天数、最近换档、同一档历史上之后 21 / 63 个交易日的分布；`replay` 把「档位 → 分配」规则放回历史，多方案并列，收盘出信号、隔日成交、按换手扣成本，带样本内外、默认压力区间（2018 年 2 月、2020 年新冠暴跌、2022 年熊市）与阈值敏感性；跨过 SVXY / UVXY 倍数调整、当天成交、零成本、阈值敏感时自动报警。registry 新增 §九（公式、黄金 case、边界、warnings）。新增 `tests/test_vol_regime.py`（虚构数据）。
+- **入口与联动** — `elab` 0.6.13：开场列表与路由加 `elab-strategy`，「elab 不讲课」改为「策略结构与失效条件由策略卡提供，参数由用户定」。`elab-options` 0.1.2：用户没有规则但说了要做哪个策略时，按卡片的核对清单逐条问参数。`elab-research` 0.8.10：tool-registry 登记 Cboe 指数历史 CSV（VIX、VIX3M）。首页与英文说明改为 14 个 Skill。
+- **兼容与范围** — 新增整个 Skill，套件升 minor；原有调用名、安装和记录路径不变。波动率分档只按日收盘计算，回测是历史重演，不是预测。
+
 ## 2026-11-27 · EdgeLab Trading Skills 0.8.1 预发布：持有期盈亏表改为按需给
 
 - **elab-options 0.1.1** — 持有期盈亏表默认不输出，只在用户问到持有期、中途平仓、没到期前的盈亏时才给，给的时候整张表原样照抄。起因：Codex 宿主评测中 3 次里有 2 次把这张 7 × 4 的表抄错了格子（主结果表与规则表无误），Claude Code 11 次全对。默认省掉也让回答更短。
