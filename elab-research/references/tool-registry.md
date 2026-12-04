@@ -12,6 +12,7 @@
 | 行情/历史/期权链 | 先按共享契约选择已验证的 provider；任务允许公开源时可用 **yfinance** | OpenBB（一站式）/ stooq（日级兜底）|
 | 实时报价/财报日历 | **finnhub**（免费 tier，有 key） | yfinance 兜底 |
 | EOD 历史/指数 | **stooq**（免费无 key，稳） | yfinance |
+| VIX / VIX3M 日线历史 | **Cboe 历史 CSV**（免费无 key） | yfinance（`^VIX`、`^VIX3M`） |
 | 财报原文 10-K/Q | **edgartools** | — |
 | 期权 IV/希腊字母 | **py_vollib** | py_vollib_vectorized（批量）|
 | EdgeLab 雷达/恐慌 | 自研 API（会员 token，见"自研"节） | — |
@@ -27,6 +28,7 @@
 - **yfinance**（`pip install yfinance`）🟢 —— **默认行情源**，轻量取行情/历史/期权链；免费无 key，偶尔不稳做兜底
 - **finnhub**（`pip install finnhub-python`，免费 tier 需 key）🟢 —— 实时报价 / 财报日历 / 基本面；免费额度够个人研究
 - **stooq**（`pandas-datareader` 或直接 CSV URL，无 key）🟢 —— 免费 EOD 历史 + 指数，稳，yfinance 抽风时兜底
+- **Cboe 指数历史 CSV**（直接下载，无 key）🟢 —— `https://cdn.cboe.com/api/global/us_indices/daily_prices/<指数>_History.csv`，如 `VIX`、`VIX3M`；列为 `DATE,OPEN,HIGH,LOW,CLOSE`，日期 MM/DD/YYYY；请求会 307 跳转到 `cdn-api.cboe.com`，下载时跟随跳转。用于 `elab-model vol_regime.py`（registry §九）；只取日线收盘，不含盘中数据
 
 ### 券商 / 自己数据（需自己账户凭据）
 - **富途官方 Futu Agent Skills + OpenD** 🟢 —— 资讯/公告/研报、行情/K 线、期权链/Greeks、账户/持仓/订单/成交；需 OpenD、SDK 和账户权限。EdgeLab v0.4.0 只调用读取能力，不调用官方 Skill 中的交易脚本。安装与验收见 `_shared/broker-connectors.md`。

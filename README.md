@@ -10,7 +10,7 @@
 
 [![license](https://img.shields.io/badge/license-CC%20BY--NC%204.0-informational)](LICENSE)
 
-把研究、决策梳理、交易记录和结果复盘接成一套可继续使用的工作流。13 个 Agent Skills 覆盖股票与期权研究、概念拆解、策略计算、交易能力训练和公开博主证据审阅，并帮助你保存进度、接续上次研究、整理复盘报告。
+把研究、决策梳理、交易记录和结果复盘接成一套可继续使用的工作流。14 个 Agent Skills 覆盖股票与期权研究、概念拆解、策略卡与策略计算、交易能力训练和公开博主证据审阅，并帮助你保存进度、接续上次研究、整理复盘报告。
 
 如果研究散在多个聊天、笔记和表格里，下一次往往只记得结论，忘了依据。这套 Skills 要保留的是判断过程：**事实与来源、AI 推断、本人判断、后续结果分别记录**；原判断留下来，修改另记依据，让复盘能对照当时真正掌握的信息。
 
@@ -57,6 +57,7 @@
 | [elab-trade](elab-trade/README.md) | 记录交易决策，读取持仓与成交，复盘交割单并整理交易规则 | 要立案、更新判断、回填结果，或复盘自己的交易 |
 | [elab-coach](elab-coach/README.md) | 诊断六个交易能力维度，每次只开一张处方，跟练后复测；把口头结果词换成可核对的过程表述 | 总是拿不住、死扛或临时起意，想知道自己先练什么 |
 | [elab-options](elab-options/README.md) | 管你自己的期权单子：开仓前按你的规则逐条核对，算移仓、被行权和保证金 | 开 BPS / sell put 之前、快到期想移仓、担心被行权或看不懂保证金 |
+| [elab-strategy](elab-strategy/README.md) | 按编号查策略卡：结构、盈亏算法、适用与失效条件、开之前要核对的数；VIX 波动率分档与历史重演 | 想弄清某个策略怎么搭、什么时候会失效，准备按策略写自己的规则，或检验 VIX 分档规则 |
 | [elab-model](elab-model/README.md) | 用本地脚本计算期望收益、Kelly 比例、期权结构的风险收益、组合保证金压力与历史类比，以及反向 DCF、情景 DCF 与估值锚点对照 | 已有胜率、盈亏、合约参数、持仓与日线文件或财务数据，想把数学关系算清楚 |
 | [elab-deconstruct](elab-deconstruct/README.md) | 解释期权与投资概念的定义、操作含义、易混点和失效条件 | 想弄懂 IV、Delta 中性、对冲，或辨别模糊术语 |
 | [elab-benchmark](elab-benchmark/README.md) | 检查交易者或策略的证据、方法与可复制条件 | 想判断某套打法值不值得学、哪些部分可以借鉴 |
@@ -65,9 +66,9 @@
 | [elab-restore](elab-restore/README.md) | 找回已有存档，呈现之前的判断、待办与未解问题 | 换了会话，需要接着上次研究 |
 | [elab-report](elab-report/README.md) | 将多份已有存档按时间与主题合并为投研复盘报告 | 想整理一段时间的研究与决策变化，复核后分享 |
 
-**容易混淆的区别**：研究外部标的用 `research`；梳理眼前决策用 `diagnosis`；记录与复盘自己的交易用 `trade`。`diagnosis` 的体检一次性拆整套打法、出体检报告；`coach` 出六维能力画像、每次只开一张处方，跟练十笔或四周后复测。`save` 保存一次进度，`restore` 找回进度，`report` 合并多次存档。
+**容易混淆的区别**：研究外部标的用 `research`；梳理眼前决策用 `diagnosis`；记录与复盘自己的交易用 `trade`。`diagnosis` 的体检一次性拆整套打法、出体检报告；`coach` 出六维能力画像、每次只开一张处方，跟练十笔或四周后复测。`strategy` 讲一个策略怎么搭、什么时候失效，`options` 核对你手上那张具体单子。`save` 保存一次进度，`restore` 找回进度，`report` 合并多次存档。
 
-券商连接是[共享能力](_shared/broker-connectors.md)，不计入 13 个顶层 Skill。公开市场数据交给 `research`，用户账户与成交数据交给 `trade`；`futu-research` 只研究公开社区内容，**不是富途账户接口**。
+券商连接是[共享能力](_shared/broker-connectors.md)，不计入 14 个顶层 Skill。公开市场数据交给 `research`，用户账户与成交数据交给 `trade`；`futu-research` 只研究公开社区内容，**不是富途账户接口**。
 
 研究时可以说“比较这家公司两期财报”“分析产业链瓶颈”“按我提供的方法研究”或“请外部研究 Agent 找反证”。`elab-research` 会按问题选方法并核验证据；外部 Agent 是按需验证的可选执行方式，不代表已安装或已连接。通用方法、用户方法与第三方方法分别保留出处，品牌署名由杰尼马（EdgeLab）统一维护，日常短答保持简洁。
 
@@ -95,7 +96,7 @@ cd elab-skills
 bash install.sh
 ```
 
-脚本按本机目录识别安装目标，把 13 个 `elab*` skill 和 `_shared` 装进对应 skills 目录。`elab-futu-research` 已内置，不再需要单独安装另一个仓库。支持以下四种安装路径；这张表说明安装位置，不代表四个宿主均已完成行为实测：
+脚本按本机目录识别安装目标，把 14 个 `elab*` skill 和 `_shared` 装进对应 skills 目录。`elab-futu-research` 已内置，不再需要单独安装另一个仓库。支持以下四种安装路径；这张表说明安装位置，不代表四个宿主均已完成行为实测：
 
 安装和更新用本机 `.elab-install.json` 清单管理套件文件，先检查所有目标再暂存与替换；失败会回滚。复制模式保留未管理文件和第三方扩展，软链模式遇混合目录会停止。`_shared` 必须单独验证归属；源码与替换目标相交时拒绝安装。清单内的本地修改仍会被替换，请先备份。
 
@@ -210,7 +211,7 @@ v0.4.0 支持引导连接富途官方 Agent Skills + OpenD、长桥官方 CLI/MC
 
 **EdgeLab Trading Skills — research, decision review, and trade journaling for your AI agent.**
 
-Give each trading decision a rationale, a record, and a review. These 13 skills help connect equity and options research, decision review, trade records, and follow-up. Save what you learned, resume it in a later session, and compare outcomes with what you recorded at the time.
+Give each trading decision a rationale, a record, and a review. These 14 skills help connect equity and options research, decision review, trade records, and follow-up. Save what you learned, resume it in a later session, and compare outcomes with what you recorded at the time.
 
 **Facts and sources, AI inferences, your own judgments, and later outcomes stay distinct.** Original judgments are preserved, with reasons recorded for subsequent changes. This makes it easier to examine how evidence, rules, and execution shaped a decision.
 
@@ -235,7 +236,7 @@ The current version is in [`_shared/SUITE_VERSION`](_shared/SUITE_VERSION); see 
 
 Use each skill independently or connect them through the shared record formats and source labels. Steps are invoked as needed.
 
-### The 13 skills
+### The 14 skills
 
 | Skill | What it does |
 |---|---|
@@ -245,6 +246,7 @@ Use each skill independently or connect them through the shared record formats a
 | [`elab-trade`](elab-trade/README.md) | Log decisions before entry, update positions, diagnose broker statements, distil a playbook |
 | [`elab-coach`](elab-coach/README.md) | Diagnose six trading-ability dimensions, prescribe one rule at a time, track practice and retest; reframe outcome words into rule language |
 | [`elab-options`](elab-options/README.md) | Your own options trades: pre-trade check against your own rules, roll, assignment and margin arithmetic |
+| [`elab-strategy`](elab-strategy/README.md) | Strategy cards by ID: structure, P/L arithmetic, when it applies and when it fails, what to check before opening; VIX bands and their historical replay |
 | [`elab-model`](elab-model/README.md) | Local scripts for expected value, Kelly fraction, options structure math, portfolio margin stress, historical analogs, reverse / scenario DCF and valuation anchors |
 | [`elab-deconstruct`](elab-deconstruct/README.md) | Break options concepts (IV, delta-neutral, hedging) down to operational atoms |
 | [`elab-benchmark`](elab-benchmark/README.md) | Check whether a trader's claimed results and method are real and reproducible |
