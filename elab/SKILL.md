@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.14"
+  version: "0.6.15"
   last_updated: "2026-12-05"
   visibility: "public"
   requires: "[]"
@@ -98,7 +98,7 @@ metadata:
 | 算EV、期望收益、Kelly、策略数学、这单结构怎么样、收得薄不薄 | `elab-model`（模型计算：EV/仓位/策略结构数学） | 免费（纯本地计算） |
 | 保证金缓冲、再跌多少会追保、历史上类似情况之后怎样、组合放回历史重演 | `elab-model` `portfolio_stress.py`（组合压力与历史类比，registry §六） | 免费（纯本地计算，需自备持仓与日线文件） |
 | 检查一张期权单子是否符合自己的规则、要不要移仓/移仓怎么算、被行权会怎样、保证金为什么这么高、把期权规则写下来 | `elab-options`（计算调 `elab-model` `options_desk.py`，registry §八） | 免费（纯本地计算，期权数据自备或经只读券商连接） |
-| 某个策略怎么搭、靠什么赚钱、什么时候用 / 失效、公开研究和历史数据怎么说、开之前要核对什么、按策略写规则、策略库有哪些、某个标的现在满不满足某张卡的条件、行权价历史上被跌破的频率、VIX 在我的分档规则里是哪一档、把 VIX 分档轮动放回历史 | `elab-strategy`（卡片在 `references/cards/`；单子核对交给 `elab-options`，波动率分档调 `elab-model` `vol_regime.py`，registry §九）；某只票 IV 高不高仍走 `elab-research` | 免费（纯本地计算，行情自备或经登记数据源下载） |
+| 某个策略怎么搭、靠什么赚钱、什么时候用 / 失效、公开研究和历史数据怎么说、开之前要核对什么、按策略写规则、策略库有哪些、某个标的现在满不满足某张卡的条件、行权价历史上被跌破的频率、VIX 在我的分档规则里是哪一档、把 VIX 分档轮动放回历史、期权书单 / 入门读什么书 | `elab-strategy`（卡片在 `references/cards/`；单子核对交给 `elab-options`，波动率分档调 `elab-model` `vol_regime.py`，registry §九）；某只票 IV 高不高仍走 `elab-research` | 免费（纯本地计算，行情自备或经登记数据源下载） |
 | 算估值、DCF、这个价格隐含了什么、共识价/投行目标价和自己算的对比 | `elab-model` `valuation.py`（反向 DCF、情景 DCF、锚点并列，registry §七）；要先补财务数据或研报证据时走 `elab-research` 估值方法 | 免费（纯本地计算，财务数据自备或经已授权工具取得） |
 
 > 内容创作 / 营销文案类（钩子/标题/传播/AI 味检测）不在 elab 内做；期权的系统教学走 EdgeLab 课件，elab 不讲课；策略的结构、失效条件和核对清单由 `elab-strategy` 的卡片提供（只写结构和参数位，参数由用户定），用户自己的期权单子（开仓前检查、移仓、被行权、保证金）由 `elab-options` 处理。

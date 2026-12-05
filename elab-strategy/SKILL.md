@@ -2,18 +2,18 @@
 name: elab-strategy
 description: |
   EdgeLab 策略卡库：按编号查一个交易策略怎么搭、靠什么赚钱、到期盈亏怎么算、什么时候用、什么时候失效、公开研究和历史数据怎么说、开之前要核对哪些数；能按卡片的适用条件拉当下数据逐条对照，算出你的行权价历史上被跌破的频率，并把它接到 elab-options（按你的规则核对单子）和 elab-model（波动率分档与历史重演）。卡片只写结构和参数位，参数由你自己定；不给方向、不选标的、不选合约。
-  触发方式：/elab-strategy、/策略卡、「B02 怎么做」「牛市认沽价差怎么搭、什么时候失效」「卖 put 接货要准备什么」「QQQ 现在满不满足 B02 的适用条件」「这个行权价历史上 45 天内被跌破的频率」「VIX 现在在我的分档规则里是哪一档」「把 VIX 分档轮动放回历史跑一遍」「策略库里有哪些策略」
+  触发方式：/elab-strategy、/策略卡、「B02 怎么做」「牛市认沽价差怎么搭、什么时候失效」「卖 put 接货要准备什么」「QQQ 现在满不满足 B02 的适用条件」「这个行权价历史上 45 天内被跌破的频率」「VIX 现在在我的分档规则里是哪一档」「把 VIX 分档轮动放回历史跑一遍」「策略库里有哪些策略」「期权书单」「期权入门读什么书」
   EdgeLab strategy cards: look up a strategy by ID for its structure, P/L arithmetic, when it applies and when it fails, and the numbers to check before opening; hands off to elab-options (check a ticket against your rules) and elab-model (volatility bands and historical replay). Cards hold structure and parameter slots only; you set the parameters. No direction, no picks.
-  Trigger: /elab-strategy, "how is a bull put spread built and when does it fail", "which VIX band are we in under my rules", "replay a VIX band rotation over history", "list the strategy cards"
+  Trigger: /elab-strategy, "how is a bull put spread built and when does it fail", "which VIX band are we in under my rules", "replay a VIX band rotation over history", "list the strategy cards", "options reading list"
 license: CC-BY-NC-4.0
 metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.2.0"
+  version: "0.2.1"
   last_updated: "2026-12-05"
   visibility: "public"
-  requires: '["references/index.md", "references/cards/*.md", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
+  requires: '["references/index.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
   outputs: '["<状态根>/strategy/vol/<时间戳>.json（用户确认的分档规则与方案）", "<状态根>/strategy/data/（用户授权下载或提供的行情 CSV）"]'
 ---
 
@@ -49,6 +49,7 @@ metadata:
 | 「这个行权价 / 跌 10% 历史上 45 天内被跌破的频率」「VIX 高的时候开仓呢」 | `elab-model/scripts/strike_history.py breach`，按 §四 输出 |
 | 「VIX 现在在我的分档规则里是哪一档」「这一档历史上之后怎样」 | `elab-model/scripts/vol_regime.py regime`，按 §五 输出 |
 | 「把 VIX 分档轮动放回历史跑一遍」「几种分配方案比一比」 | `vol_regime.py replay`，按 §五 输出 |
+| 「期权书单」「期权入门 / 做卖方 / 学波动率读什么书」 | 读 `references/books.md`，按 §三 末尾的书单规则回答 |
 | 某只票 IV 高不高、IV 期限结构、财报前后 IV | `elab-research` 波动率研究（不是本 Skill） |
 | Delta、IV、期限结构等词是什么意思 | `elab-deconstruct` |
 | 能不能做、该选哪个、给我个阈值或行权价 | 按 §六 施压规则回应；需要梳理决定时转 `elab-diagnosis` |
@@ -92,6 +93,7 @@ metadata:
 - 收尾句永远是最后一行，一字不改，后面不再加任何内容；沉淀提醒（§七）写在收尾句之前。
 - 用户问的是自己手上的仓位（例如「我的 B02 跌过保护腿了，是不是亏到上限」），第一行直接回答，只引用回答需要的那条公式或那一句失效条件，再说交给哪个 Skill 算，不重贴整张卡。
 - 用户只问路由或「有哪些卡」时不套骨架，列表回答即可。
+- **书单**：只用 `references/books.md` 里的书和描述，按分组给出；用户说了自己的阶段或要做的策略时，先给「按需求选读」里对应那一行，再附相关分组。不加书评、评分或书里没有写到的内容，不编出版社、版次或价格；问到书单外的书，直说书单里没有。书单不套卡片骨架，也不带收尾句。
 
 ## 四、按卡片条件对照当下数据（含行权价被跌破的历史频率）
 
