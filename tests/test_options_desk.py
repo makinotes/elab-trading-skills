@@ -178,5 +178,34 @@ class OptionsDeskTests(unittest.TestCase):
         self.assertIn("| 如果按现金担保（备足接盘的钱） | 47,350 |", out["display"]["result_md"])
 
 
+class CashSettlementTests(unittest.TestCase):
+    def run_assign(self, cfg):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "pos.json"
+            p.write_text(json.dumps(cfg), encoding="utf-8")
+            res = subprocess.run([sys.executable, str(SCRIPT), "assign", "--position", str(p)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        return json.loads(res.stdout)
+
+    def test_spx_put_settles_in_cash_without_shares(self):
+        out = self.run_assign({"underlying": "SPX", "spot": 5700, "contracts": 1,
+                               "legs": [{"type": "put", "side": "short", "strike": 5800, "premium": 40, "dte": 5},
+                                        {"type": "put", "side": "long", "strike": 5750, "premium": 20, "dte": 5}]})
+        self.assertEqual(out["settlement"], "cash")
+        self.assertAlmostEqual(out["net_settlement_now"], -5000, places=4)
+        self.assertNotIn("股", out["display"]["result_md"].replace("不交割股票", ""))
+        self.assertFalse(any("提前行权" in w and "美式" in w for w in out["warnings"]))
+
+    def test_explicit_physical_overrides_root(self):
+        out = self.run_assign({"underlying": "SPX", "settlement": "physical", "spot": 5700, "contracts": 1,
+                               "legs": [{"type": "put", "side": "short", "strike": 5800, "premium": 40, "dte": 5}]})
+        self.assertIn("100 股", out["display"]["result_md"])
+
+    def test_unknown_index_asks_to_confirm_settlement(self):
+        out = self.run_assign({"underlying": "SPY", "underlying_kind": "index", "spot": 600, "contracts": 1,
+                               "legs": [{"type": "put", "side": "short", "strike": 580, "premium": 4, "dte": 30}]})
+        self.assertTrue(any("没给结算方式" in w for w in out["warnings"]))
+
+
 if __name__ == "__main__":
     unittest.main()

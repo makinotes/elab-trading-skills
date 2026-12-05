@@ -27,7 +27,8 @@
 - **OpenBB**（`pip install openbb`）🟢 —— `from openbb import obb`，取行情/财报/新闻/**期权链**。输入 ticker，输出结构化数据。一站式
 - **yfinance**（`pip install yfinance`）🟢 —— **默认行情源**，轻量取行情/历史/期权链；免费无 key，偶尔不稳做兜底
 - **finnhub**（`pip install finnhub-python`，免费 tier 需 key）🟢 —— 实时报价 / 财报日历 / 基本面；免费额度够个人研究
-- **stooq**（`pandas-datareader` 或直接 CSV URL，无 key）🟢 —— 免费 EOD 历史 + 指数，稳，yfinance 抽风时兜底
+- **stooq**（`pandas-datareader` 或直接 CSV URL，无 key）🟡 —— 免费 EOD 历史 + 指数；2026-12 实测直接下载 CSV 会被要求浏览器验证，脚本环境可能拿不到，失败时换下一条
+- **Yahoo 日线接口**（直接 HTTPS 请求，无 key、无需安装）🟡 —— yfinance 背后的同一数据源：`https://query1.finance.yahoo.com/v8/finance/chart/<代码>?period1=<起始秒>&period2=<结束秒>&interval=1d&events=div%2Csplit&includeAdjustedClose=true`，请求带浏览器 User-Agent；取 `indicators.adjclose` 存成 `date,close,adj_close` CSV。没装 yfinance 时用于日线；非官方接口，格式可能变，告诉用户来源
 - **Cboe 指数历史 CSV**（直接下载，无 key）🟢 —— `https://cdn.cboe.com/api/global/us_indices/daily_prices/<指数>_History.csv`，如 `VIX`、`VIX3M`；列为 `DATE,OPEN,HIGH,LOW,CLOSE`，日期 MM/DD/YYYY；请求会 307 跳转到 `cdn-api.cboe.com`，下载时跟随跳转。用于 `elab-model vol_regime.py`（registry §九）；只取日线收盘，不含盘中数据
 
 ### 券商 / 自己数据（需自己账户凭据）

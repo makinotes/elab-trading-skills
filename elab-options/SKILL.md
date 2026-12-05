@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.1.2"
+  version: "0.1.3"
   last_updated: "2026-12-05"
   visibility: "public"
   requires: '["elab-model/scripts/options_desk.py", "_shared/schema.md", "_shared/broker-connectors.md（可选：读期权链与持仓）", "elab-trade playbook（可选：规则出处）"]'
@@ -78,6 +78,7 @@ metadata:
 - 每条腿要：类型（put / call / stock）、买卖、行权价、权利金（每股）、到期天数；有就带 Delta、IV。整笔要：现价、张数、合约乘数（缺省 100，港股等先核对）、币种、今天日期；查财报避让时带财报日期，查预算时带已用保证金和现金。
 - 来源：用户口述、截图里他自己确认过的数，或 `_shared/broker-connectors.md` 的只读连接（期权链、持仓）。缺的字段让脚本报「缺数据」，不估、不编；Delta 缺而 IV 齐时脚本会按 IV 估算并标注。
 - 移仓要旧仓每条腿的当前价（`mark`）和新仓每条腿的权利金；以前移仓收付过的钱写 `prior_roll_cash`，已移仓次数写 `rolls_done`。
+- 指数期权先确认结算方式：SPX、NDX、RUT 等现金结算（欧式，不会提前行权），SPY、QQQ 等 ETF 期权实物交割；单子里写 `settlement`（cash / physical）。没写时脚本按代码判断 SPX 等常见现金结算品种，其余按实物交割并提示确认。
 - 不同到期日的组合（日历、对角）脚本还不支持，直说。
 
 ## 四、输出格式（固定，说人话）

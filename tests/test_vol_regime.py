@@ -163,7 +163,42 @@ class VolRegimeTests(unittest.TestCase):
         b = self.run_cli("replay", cfg).stdout
         self.assertEqual(a, b)
 
+    def test_benchmark_is_buy_and_hold_not_rebalanced(self):
+        days = business_days(date(2024, 1, 2), 60)
+        x = [100.0 if k % 2 == 0 else 200.0 for k in range(60)]
+        y = [100.0 if k % 2 == 0 else 50.0 for k in range(60)]
+        vix = [12 if (k // 3) % 2 == 0 else 30 for k in range(60)]
+        cfg = self.base_cfg(days, vix, assets={"X": x, "Y": y})
+        cfg.update(variants=[{"name": "v", "weights": {"low": {"X": 1}, "mid": {"CASH": 1}, "high": {"CASH": 1}}}],
+                   benchmark={"name": "五五开持有", "weights": {"X": 0.5, "Y": 0.5}}, execution_lag_days=1, cost_bps=0)
+        out = json.loads(self.run_cli("replay", cfg).stdout)
+        bench = out["results"][-1]
+        # bought at the close of day 1 (X 200, Y 50) and held: ends on day 59 at the same prices
+        self.assertAlmostEqual(bench["total"], 0.0, places=6)
+        self.assertEqual(bench["switches"], 0)
+
+    def test_split_columns_are_before_and_after_not_out_of_sample(self):
+        days = business_days(date(2019, 12, 2), 120)
+        cfg = self.base_cfg(days, [12 + (k % 30) for k in range(120)], assets={"X": [100 + k for k in range(120)]})
+        cfg.update(variants=[{"name": "v", "weights": {"low": {"X": 1}, "mid": {"CASH": 1}, "high": {"CASH": 1}}}],
+                   split_date="2020-03-02")
+        out = json.loads(self.run_cli("replay", cfg).stdout)
+        self.assertIn("分界后年化", out["display"]["split_md"])
+        self.assertNotIn("样本外年化", out["display"]["split_md"])
+        self.assertTrue(any("才算样本外" in n for n in out["display"]["notes_md"].splitlines()))
+
     # ---------------------------------------------------------------- regime
+
+    def test_stale_asset_file_does_not_move_the_regime_date(self):
+        days = business_days(date(2024, 1, 2), 120)
+        vix = [12] * 110 + [30] * 10
+        cfg = self.base_cfg(days, vix)
+        stale = days[:100]
+        cfg["assets"] = {"OLD": self.write_px("OLD.csv", stale, [100 + k for k in range(100)])}
+        out = json.loads(self.run_cli("regime", cfg, ("--date", days[-1].isoformat())).stdout)
+        self.assertEqual(out["as_of"], days[-1].isoformat())
+        self.assertEqual(out["band"], "high")
+        self.assertTrue(any("OLD 的数据只到" in w for w in out["warnings"]))
 
     def test_regime_reports_band_run_and_forward_stats(self):
         days = business_days(date(2024, 1, 2), 120)

@@ -30,6 +30,8 @@ KNOWN_STRUCTURE_RULES = {"dte_min", "dte_max", "short_delta_min", "short_delta_m
                          "width_max_steps", "strike_step", "credit_to_width_max", "credit_to_width_min",
                          "avoid_earnings", "take_profit", "note"}
 KNOWN_TOP_RULES = {"source", "structures", "budget", "sell_put", "roll", "note"}
+# Index option roots that settle in cash (European style); the trade can override with "settlement".
+CASH_SETTLED_ROOTS = {"SPX", "SPXW", "XSP", "NDX", "NDXP", "XND", "RUT", "RUTW", "MRUT", "VIX", "VIXW", "DJX", "OEX", "XEO"}
 
 
 class InputError(Exception):
@@ -320,7 +322,31 @@ def parse_trade(cfg):
                 as_of=cfg.get("as_of"), spot=spot, mult=mult, contracts=contracts, legs=legs,
                 scale=mult * contracts, rate=cfg.get("rate"),
                 kind=cfg.get("underlying_kind"), earnings=cfg.get("earnings_date"),
-                account=cfg.get("account") or {})
+                account=cfg.get("account") or {}, settlement=settlement_of(cfg))
+
+
+def settlement_of(cfg):
+    """Return (settlement, how) where settlement is 'cash' or 'physical'."""
+    given = cfg.get("settlement")
+    if given is not None:
+        if given not in ("cash", "physical"):
+            fail("settlement must be 'cash' or 'physical'")
+        return given, "given"
+    root = str(cfg.get("underlying", "")).strip().upper().split()[0] if cfg.get("underlying") else ""
+    if root in CASH_SETTLED_ROOTS:
+        return "cash", "root"
+    if cfg.get("underlying_kind") == "index":
+        return "physical", "index_unknown"
+    return "physical", "default"
+
+
+def settlement_warnings(t, warnings):
+    s, how = t["settlement"]
+    if how == "root":
+        warnings.append(f"按代码 {t['name']} 判断为现金结算、欧式（到期前不会被提前行权），以合约说明为准")
+    elif how == "index_unknown":
+        warnings.append("指数期权常见现金结算（如 SPX），也有实物交割的指数 ETF 期权（如 SPY）；没给结算方式，这里按实物交割算，请确认")
+    return s
 
 
 def rate_of(t, warnings):
@@ -364,6 +390,8 @@ def cmd_check(args):
     t = parse_trade(load_json(args.trade))
     rules = load_json(args.rules) if args.rules else None
     warnings, checks = [], []
+    if any(lg["sign"] < 0 for lg in option_legs(t["legs"])):
+        settlement_warnings(t, warnings)
     legs, spot, scale = t["legs"], t["spot"], t["scale"]
     structure = classify(legs)
     credit = entry_cash(legs)
@@ -458,14 +486,18 @@ def cmd_check(args):
         if sp_rules.get("size_by_cash"):
             need = shorts[0]["strike"] * scale
             cash = acct.get("cash")
-            add("手数按接盘现金定", f"接盘要 {d_money(need)}", "—" if cash is None else f"现金 {d_money(cash)}",
-                None if cash is None else cash >= need)
+            if t["settlement"][0] == "cash":
+                add("手数按接盘现金定", f"现金结算，标的跌到 0 时最多要付 {d_money(need)}",
+                    "—" if cash is None else f"现金 {d_money(cash)}", None if cash is None else cash >= need)
+            else:
+                add("手数按接盘现金定", f"接盘要 {d_money(need)}", "—" if cash is None else f"现金 {d_money(cash)}",
+                    None if cash is None else cash >= need)
 
     ok = sum(c["status"] == "符合" for c in checks)
     bad = sum(c["status"] == "不符合" for c in checks)
     miss = sum(c["status"] == "缺数据" for c in checks)
     for lg in option_legs(legs):
-        if lg["type"] == "put" and lg["sign"] < 0 and lg["strike"] > spot * 1.1:
+        if t["settlement"][0] == "physical" and lg["type"] == "put" and lg["sign"] < 0 and lg["strike"] > spot * 1.1:
             warnings.append("卖出的看跌已深度价内，美式期权可能被提前行权")
             break
 
@@ -603,6 +635,31 @@ def cmd_assign(args):
     stock_long = sum(lg["ratio"] for lg in legs if lg["type"] == "stock" and lg["sign"] > 0)
     rows, lines = [], []
     cash = t["account"].get("cash")
+    if settlement_warnings(t, warnings) == "cash":
+        if not any(lg["sign"] < 0 for lg in option_legs(legs)):
+            fail("no short option legs to assign")
+        net = sum(lg["sign"] * lg["ratio"] * intrinsic(lg, spot) for lg in option_legs(legs)) * scale
+        floor = sum(lg["sign"] * lg["ratio"] * intrinsic(lg, 0.0) for lg in option_legs(legs)) * scale
+        rows.append(["结算方式", "现金结算，不交割股票"])
+        rows.append(["按现价结算的净收付", f"{'收' if net >= 0 else '付'} {d_money(abs(net))}"])
+        rows.append(["标的跌到 0 时的净收付", f"{'收' if floor >= 0 else '付'} {d_money(abs(floor))}"])
+        rows.append(["开仓收到的权利金（含以前移仓）", d_money(credit * scale)])
+        if cash is not None:
+            rows.append(["你现在的现金", d_money(cash)])
+        lines.append(f"这是现金结算的期权，到期不会给你股票；按现价 {d_px(spot)} 结算，净{'收' if net >= 0 else '付'} {d_money(abs(net))}，算上开仓收的权利金另计。")
+        if cash is not None and floor < 0 and cash < -floor:
+            warnings.append("按标的跌到 0 算，现金不够付结算款，券商可能要求补钱或直接平仓")
+        out = dict(model="options_desk.assign", underlying=t["name"], currency=t["currency"], as_of=t["as_of"],
+                   spot=spot, credit_per_share=r4(credit), settlement="cash", net_settlement_now=r4(net),
+                   net_settlement_at_zero=r4(floor))
+        out["display"] = dict(warnings_md=md_list(warnings),
+                              legs_md=md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(legs)),
+                              result_md=md_table(["项目", "数值"], rows),
+                              notes_md=md_list(["现金结算按到期结算价计算，这里用现价示意；结算价以交易所公布为准"]),
+                              lines=lines)
+        out.update(warnings=warnings, units=dict(money=f"{t['currency'] or 'input_currency'}_total"))
+        print(json.dumps(out, ensure_ascii=False, allow_nan=False))
+        return
     for lg in option_legs(legs):
         if lg["sign"] > 0:
             continue

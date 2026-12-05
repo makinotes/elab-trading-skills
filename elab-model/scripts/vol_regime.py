@@ -287,7 +287,9 @@ def cmd_regime(args):
     cfg = load_config(args.config)
     rules, unknown = parse_rules(cfg.get("regimes"))
     names = sorted(set((cfg.get("assets") or {}).keys()))
-    days, vix, ratio, px, warnings = aligned(cfg, args.config, names)
+    # Bands come from the signal files alone so a stale asset file cannot pull "today" back.
+    days, vix, ratio, _, warnings = aligned(cfg, args.config, [])
+    asset_series = {k: load_series(resolve(cfg["assets"][k], args.config), k) for k in names}
     if needs_ratio(rules) and ratio[0] is None:
         fail("rules use VIX / VIX3M but config.signal.vix3m is missing")
     if unknown:
@@ -320,10 +322,15 @@ def cmd_regime(args):
         warnings.append(f"最新数据是 {days[i]}，离今天已经 {stale} 天，先更新数据文件")
 
     fwd_rows, fwd = [], {}
+    band_by_day = {d: b for d, b in zip(days[: i + 1], bands[: i + 1])}
     for name in names:
-        series = px[name]
+        s = asset_series[name]
+        adays = [d for d in sorted(s) if d <= days[i]]
+        if adays and adays[-1] < days[i]:
+            warnings.append(f"{name} 的数据只到 {adays[-1]}，比 VIX 早；它的「之后怎样」只统计到那天")
+        apx = [s[d] for d in adays]
         for h in FORWARD:
-            rets = [series[j + h] / series[j] - 1 for j in range(0, i - h + 1) if bands[j] == cur]
+            rets = [apx[j + h] / apx[j] - 1 for j in range(0, len(adays) - h) if band_by_day.get(adays[j]) == cur]
             if not rets:
                 continue
             ups = sum(1 for x in rets if x > 0) / len(rets)
@@ -498,6 +505,9 @@ def cmd_replay(args):
             if days[0] <= parse_day(day) <= days[-1]:
                 warnings.append(text)
     split = parse_day(cfg["split_date"]) if cfg.get("split_date") else None
+    vix_all = load_series(resolve(cfg["signal"]["vix"], args.config), "VIX")
+    if max(vix_all) > days[-1]:
+        warnings.append(f"回测只到 {days[-1]}（有标的数据比 VIX 早结束），VIX 最新是 {max(vix_all)}")
     bands = band_path(vix, ratio, rules)
 
     share = {b: bands.count(b) / len(bands) for b in BANDS}
@@ -519,7 +529,9 @@ def cmd_replay(args):
             warnings.append("split_date 不在样本中间，样本内外不分段")
     rows_main, rows_split, rows_stress = [], [], []
     for name, w in variants + ([bench] if bench else []):
-        eq, sw, costs = simulate(days, bands, px, w, lag, cost)
+        is_bench = bench is not None and w is bench[1]
+        # The benchmark is bought once and held: no band switches, no rebalancing.
+        eq, sw, costs = simulate(days, ["low"] * len(days) if is_bench else bands, px, w, lag, cost)
         st = stats(days, eq)
         res = dict(name=name, **st, switches=sw, switches_per_year=r4(sw / years) if years else None,
                    cost_share=r4(costs))
@@ -573,6 +585,10 @@ def cmd_replay(args):
                      f"最大回撤 {d_pct(res['max_drawdown'], True)}（{res['max_drawdown_day']}）。")
     notes = ["收盘出信号，" + (f"隔 {lag} 个交易日按收盘价换仓" if lag else "当天收盘换仓") +
              f"，每次换仓按换手扣 {cost_bps:g} 个基点",
+             "基准一开始按比例买入后一直持有，不随档位再平衡"]
+    if split_i:
+        notes.append("只有阈值和方案在分界日之前就定好，分界后的结果才算样本外；否则只说明前后两段的表现")
+    notes += [
              "价格用复权收盘价（含分红），没算融资成本和税",
              "历史重演不是预测；阈值是你给的，敏感性表看结果对阈值有多依赖"]
     stress_header = ["方案"] + [f"{label}（{a} 到 {b}）" for a, b, label in stress]
@@ -586,10 +602,10 @@ def cmd_replay(args):
             allocation_md=md_table(["方案", "低档", "中档", "高档"],
                                    [[n] + ["、".join(f"{k} {v * 100:g}%" for k, v in w[b].items()) for b in BANDS]
                                     for n, w in variants]),
-            share_md=md_table(["档位", "样本内时间占比"], [[BAND_CN[b], d_pct(share[b])] for b in BANDS]),
+            share_md=md_table(["档位", "全样本时间占比"], [[BAND_CN[b], d_pct(share[b])] for b in BANDS]),
             result_md=md_table(["方案", "累计", "年化", "最大回撤（日期）", "年化波动", "最差单日（日期）", "每年换档"], rows_main),
-            split_md=md_table(["方案", f"样本内年化（{days[0]} 起）", "样本内最大回撤",
-                               f"样本外年化（{days[split_i]} 起）", "样本外最大回撤"], rows_split) if rows_split else "",
+            split_md=md_table(["方案", f"分界前年化（{days[0]} 起）", "分界前最大回撤",
+                               f"分界后年化（{days[split_i]} 起）", "分界后最大回撤"], rows_split) if rows_split else "",
             stress_md=md_table(stress_header, rows_stress) if stress else "- 样本没有覆盖默认的压力区间",
             sensitivity_md=sens_md, notes_md=md_list(notes), lines=lines))
     print(json.dumps(out, ensure_ascii=False, allow_nan=False))
