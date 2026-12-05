@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.8.10"
+  version: "0.8.11"
   last_updated: "2026-12-05"
   visibility: "public"
   requires: '["_shared/broker-connectors.md（指定券商数据时）"]'
