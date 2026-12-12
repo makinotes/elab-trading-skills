@@ -2,6 +2,12 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.13.0：四种到期结构和历史压力测算（开发版）
+
+- elab-strategy 0.4.0 增加单独买 Put、裸卖 Call 风险、合成现货和看涨比例价差。共 37 张独立卡与两个变体。
+- elab 0.6.19、elab-model 0.8.0 和 elab-options 0.1.6 增加结构识别与固定报价的历史冲击重放，分开列出样本极值和理论风险。
+- elab-research 0.8.12 按指定标的与日期投影可用自研快照，保留缺项。支持使用已授权的本机历史行情。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.12.0：策略卡、跨会话接续与委托复盘
 
 - **策略卡**　elab-strategy 0.3.2 新增 30 张独立卡和两个变体，共可查 35 个编号。A10 收在 A08，F01 收在 A04。可以按同一持仓比较保护方案，查看各自的适用条件、风险与证据范围。

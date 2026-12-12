@@ -20,7 +20,7 @@
 
 当前版本以 [`_shared/SUITE_VERSION`](_shared/SUITE_VERSION) 为准；每版改了什么见 [CHANGELOG](CHANGELOG.md)，可回退版本见 [Tags](https://github.com/makinotes/elab-trading-skills/tags)。
 
-[策略索引](elab-strategy/references/index.md)收录 33 张独立卡和 2 个变体。可以用同一份持仓比较不同情景，也可以换个会话接着核对逐笔成交、撤单余量和自己设定的上限。具体变化见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)。
+[策略索引](elab-strategy/references/index.md)收录 37 张独立卡和 2 个变体。可以用同一份持仓比较不同情景，也可以换个会话接着核对逐笔成交、撤单余量和自己设定的上限。具体变化见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)。
 
 **语言范围**：本页提供中英文介绍；大多数 `SKILL.md` 执行说明和各 Skill 的 README 仍以中文为主。英文提问可以尝试，但英文工作流尚未完成系统行为验收。
 
@@ -217,7 +217,7 @@ Give each trading decision a rationale, a record, and a review. These 14 skills 
 
 The skills run inside your existing agent using `SKILL.md` instructions, scripts, and shared record formats. Available behavior depends on the host, installed tools, dependencies, and data permissions. You make the trading decisions; broker connections are read-only.
 
-The [strategy index](elab-strategy/references/index.md) covers 33 standalone cards and two variants. Compare scenarios on the same position or resume a saved project to check fills, cancellations, pending orders and personal limits. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
+The [strategy index](elab-strategy/references/index.md) covers 37 standalone cards and two variants. Compare scenarios on the same position or resume a saved project to check fills, cancellations, pending orders and personal limits. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
 
 The source is public and noncommercial use is free. One optional mode in `elab-research` reads EdgeLab's own data (a fear index and crowding radar) and needs a member token. Without a token, public data paths may be available depending on installed tools and source availability.
 

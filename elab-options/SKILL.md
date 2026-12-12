@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.1.5"
+  version: "0.1.6"
   last_updated: "2026-12-12"
   visibility: "public"
   requires: '["elab-model/scripts/options_desk.py", "_shared/schema.md", "_shared/broker-connectors.md（可选：读期权链与持仓）", "elab-trade playbook（可选：规则出处）"]'
@@ -50,6 +50,7 @@ metadata:
 | Delta、IV、移仓等概念是什么意思 | `elab-deconstruct` |
 | 期权交易复盘、按结构统计胜率 | `elab-trade` Mode B |
 | 某个策略怎么搭、什么时候失效、开之前要核对什么 | `elab-strategy` 读对应卡片；选哪种结构由用户自己做 |
+| 同价同到期等量买 Call 卖 Put、低买一高卖二同到期 Call | 工作台分别识别 synthetic_long 和 call_ratio，均无股票。单独核对卖腿指派和残余库存，保证金查券商 |
 | 结构解释、策略比较、跨期情景 | 先查 elab-strategy 的 references/index.md，按实际支持范围处理。check 只算同到期。没有卡片时也可按实际同到期腿计算 |
 | 能不能开、该不该平、给我个行权价 | 按 §四 施压规则回应，不给答案；需要梳理决定时转 `elab-diagnosis` |
 

@@ -35,7 +35,8 @@ class ScenarioTest(unittest.TestCase):
         return self.data[k]["cases"][0]
 
     def test_all_numbered_examples_keep_their_contract(self):
-        self.assertEqual(len(self.data), 32)
+        self.assertEqual(len(self.data), 36)
+        self.assertEqual(set(self.data), set(strategy_cases.PATTERNS) | set(strategy_cases.METHODS))
         for k, data in self.data.items():
             with self.subTest(case=k):
                 self.assertEqual(scenario.evaluate(self.one(k)), strategy_cases.calculate(data)["cases"][0])

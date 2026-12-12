@@ -64,6 +64,11 @@
   - 注：token 只在 skill 调 API 时用；和网站登录解耦（网站不经过这个 API）
   - 本地失败：`token_unavailable` / `token_permissions` / `token_invalid` → 引导用户修复专用凭证文件；`network_error` / `redirect_blocked` / `invalid_response` → 报告实际失败层级，不改用 curl 或关闭 HTTPS 校验绕过。服务恢复后按用户原有数据范围重试。
 
+### 策略用自研快照和本机缓存
+
+- 已获授权的美股会员查询执行 `python3 <本 Skill 目录>/scripts/strategy_context.py --symbol <大写代码> --date <北京时间业务日>`，沿用上面的专用客户端与失败处理。先查目录，只查目录实际列出的收盘时段、期权、恐慌三个相关数据集，按精确日期与标的取可用数值。缺失、重复、未就绪或日期不符的条目不用于计算。局部失败须读 gaps 和 missing，限流停止。保留 access=member，本地文件只供本人使用。无逐合约报价。
+- 用户指定本地行情时，`elab-model/scripts/strategy_replay.py` 可只读当前状态根下 strategy/data 中指定的标的与 VIX、VIX3M 日线 CSV，或 cache/yahoo 或 cache/yahoo-nav 的单标的日线文件，标记为本机缓存的公开行情。按[重放说明](../../elab-model/references/strategy-replay.md)核对时点和单位。缓存与会员接口分列，不能互相冒充。
+
 ### 可选研究 Agent（逐项验证）
 - 能力发现、权限、证据核验与候选官方链接统一见 `external-research.md`。未安装/未实测的项目不标成已支持。
 - FinGPT、FinRobot、TradingAgents等不能凭名称统一判无效，也不能凭回测宣传判有效；分别评估研究流程价值、数据可靠性、成本和收益证据。研究引擎输出与原始行情/财报数据区分。

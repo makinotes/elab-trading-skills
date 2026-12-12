@@ -7,10 +7,11 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.7.1
+version: 0.8.0
 last_updated: 2026-12-12
 visibility: public
 requires:
+  - "scripts/strategy_replay.py 依赖 price_windows.py 和 strategy_cases.py。输入见 references/strategy-replay.md"
   - "scripts/scenario.py 依赖 strategy_cases.py。scripts/strategy_cases.py 与同目录的 strategy_inputs.py、strategy_paths.py、strategy_portfolio.py、strategy_signals.py、term_scenarios.py、options_desk.py 配套。scripts/price_windows.py 独立。详见 references/strategy-cases.md 与 references/price-windows.md"
   - "scripts/ev_model.py 与 scripts/strategy_models.py 必须同处 scripts/ 目录（跨脚本 import 依赖，strategy_models 通过 sys.path.insert + import ev_model 串联，不用 subprocess）"
   - "scripts/portfolio_stress.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON / CSV，不联网"
@@ -52,6 +53,7 @@ outputs:
 
 | 触发信号 | 脚本 + 子命令 | 说明 | 费用 |
 |---|---|---|---|
+| 用已有日线重放同到期损益 | `strategy_replay.py` | [历史冲击](references/strategy-replay.md)，分开报告样本极值与理论边界 |
 | 按卡比较持股保护、模拟交割、核算车轮与续保、组合配置、偏度、期限结构或突破条件 | `strategy_cases.py <本地 JSON>` | 先按 `elab-strategy` 的卡片选方法。跨期只支持卡片规定的近月到期情景（登记表 §十一） | 免费·纯本地计算 |
 | 标的历史收盘涨跌区间、两侧触及与窗口统计 | `price_windows.py` | 按指定列和起止日期统计标的价格变化（登记表 §十一）。单侧行权价跌破与 VIX 筛选见 §十 | 免费·纯本地计算 |
 | 算 EV / 期望收益 / 这单值不值做 | `ev_model.py ev` | 给定胜率/赔率 → EV + breakeven 胜率 | 免费·纯本地计算 |

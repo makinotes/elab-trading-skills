@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.8.11"
-  last_updated: "2026-12-05"
+  version: "0.8.12"
+  last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["_shared/broker-connectors.md（指定券商数据时）"]'
+  requires: '["scripts/strategy_context.py（依赖 edgelab_api.py）", "_shared/broker-connectors.md（指定券商数据时）"]'
   outputs: '["中性研报 (可存进 elab-trade 04_待解)"]'
 ---
 
@@ -49,6 +49,8 @@ AI 当编排"大脑"，把研究对象拆成子问题、分派给工具取数算
 - ⚠️ 存疑：AI 做**因果/预测/"所以会涨跌"** ——它擅长把话说得像模像样（plausible），不等于对。标 `[AI推测]`，且必过 §三 强制证伪。
 - ❌ 别信：AI **编数字/凑分歧/给方向**（幻觉财报数、演圆桌制造伪共识、暗示买卖）——这些是 AI 最危险的地方，本 skill 用"数字照搬不改 + 强制证伪 + 不给方向"三道闸挡住。
 - 一句话：**AI 是判断的放大器，不是判断本身**——它让你的分析更快更全，但对不对要你自己核，方向要你自己下。
+
+为策略核对美股自研数据时，按[工具登记表](references/tool-registry.md)的 `strategy_context.py` 取指定标的和业务日。将已核对快照、来源权限和缺项交回 elab-strategy 进行历史压力测算。缺少逐腿盘口时不推算成交价。
 
 ## 一、模式（怎么选，别临时拍）
 1. **材料/外部**：使用给定材料或相关公开/已授权数据，按需计算；不要求调用 EdgeLab 自研 API。

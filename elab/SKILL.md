@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.18"
+  version: "0.6.19"
   last_updated: "2026-12-12"
   visibility: "public"
   requires: '["references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
@@ -39,6 +39,7 @@ metadata:
 
 - 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
 - 用户要存档、接续、补记或更正时优先走状态流程。仅保存直接读 `elab-save/SKILL.md`。接续先读 `elab-restore/SKILL.md`，用同一项目与状态根核实历史。核对已提供的成交、撤单、个人上限或规则变化时交给 `elab-trade/SKILL.md` 的股数核对与交易一致性章节。用户只核对时只读。只把已知明细交给计算工具，不猜日期、状态和规则。
+- 按历史序列重放、以本机缓存或自研数据检验到期损益时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)，执行 `strategy_replay.py`。题中已给序列就直接用，不联网。另有指定结算价时再按下节计算。实际数据按来源权限处理。
 - 只要求核算题设中的已知数值、虚构或假设情景时，直接按下节调用 `elab-model`。不需要连接账户或读取存档。若含外部材料，先执行上面的数据边界。
 - 用户要研究、查卡、解释策略依据、检查真实单据、保证金、实时行情或使用账户时，读[完整路由表](references/routing.md)并执行对应 Skill。券商选择和接入先读 `_shared/broker-connectors.md`，只读连接不授权安装、下单或交易。
 - 用户问该不该买卖、要求保证收益时，交给 `elab-diagnosis` 梳理假设与风险。交易复盘、规则、存档、训练等其他请求也按完整路由表处理。仅核算假设条件时，不需要邀请存档。
@@ -47,6 +48,7 @@ metadata:
 
 这是模型层的直接入口。只用题中明确给出的信息。下列字段足够时，下一步直接执行 `python3 -B elab-model/scripts/scenario.py`，从标准输入传一个含 `id` 的 JSON 对象，或多个完整对象的数组。无需逐层读取说明、脚本源码或示例。仅核对计算结果，不编造标的、日期、币种、费率和波动率。缺少脚本时说明本地组件不完整，不假装执行成功。金额先核实同一币种。口径冲突先说明能确定的部分，指出会改变结论的具体缺项。
 
+- 单独买 Put `A11`、裸卖 Call `A12`、同价买 Call 卖 Put `A09`、低买一高卖二 Call `B05` 填 strikes、premiums（按上述顺序，每腿按单位报价一次）、dte、contracts 组数、multiplier、整笔 fees、prices。均无现股，先核实同标的同到期。A12 仅识别风险。标出无上限损失、指派缺口和保证金限制。持股、方向或配比不同按真实腿。
 - 同标的同到期整仓损益和持股对比用 `payoff`。核实同到期后传 single_expiry=true，prices 价格数组。实物 Call 已指派的交割用 `call_delivery`，传 physical=true，只列已被指派的卖腿和保留的买权，不能有其他未平卖腿。可选 cover_price 表示全额回补净空股价，或 expiry_prices 数组表示不补股并保留保护至共同到期。两条路径分开。两种方法都填 multiplier、整笔 fees、legs 数组，每腿写成 ["call"或"put",真实张数正买负卖,行权价,每单位保费]。有股票时填 shares、每股 stock_cost。买权和股票库存分别列，空头补股与到期损益不重复计。
 - 车轮 `A06` 填 initial_cash、lot（股数）、mark（期末股价）、ordered=true、cycles。每笔填 type（put/call）、strike、premium、fees、event（expired/assigned/closed），仅 closed 加 buyback 单价。只支持整批、先平后开且期末无未平期权。
 - 看涨日历 `C11`、对角 `C12` 填 near、far（各含 dte、strike、premium），contracts、multiplier、fees、settlement（physical/cash）、prices（近月到期股价数组）。远月填对应单位价格数组 far_marks，或填情景年化小数数组 far_iv、连续利率 rate 和股息率 dividend，按欧式 ACT/365 估算。另设提前指派时，仅实物可提前行权且初始无股才加 assigned_day。分开列未指派估值和指派后的现金、剩余合约。

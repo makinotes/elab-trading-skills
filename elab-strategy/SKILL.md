@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.3.2"
+  version: "0.4.0"
   last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["references/index.md", "elab-model/scripts/scenario.py", "elab-model/scripts/strategy_cases.py", "elab-model/references/strategy-cases.md", "elab-model/scripts/price_windows.py", "elab-model/references/price-windows.md", "references/price-evidence.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
+  requires: '["references/index.md", "elab-model/scripts/strategy_replay.py", "elab-model/references/strategy-replay.md", "elab-research/scripts/strategy_context.py（自研快照）", "elab-model/scripts/scenario.py", "elab-model/scripts/strategy_cases.py", "elab-model/references/strategy-cases.md", "elab-model/scripts/price_windows.py", "elab-model/references/price-windows.md", "references/price-evidence.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
   outputs: '["<状态根>/strategy/vol/<时间戳>.json（用户确认的分档规则与方案）", "<状态根>/strategy/data/（用户授权下载或提供的行情 CSV）"]'
 ---
 
@@ -30,6 +30,8 @@ metadata:
 
 一个会话只出一次，只出这一行，不展开、不加欢迎语；用户说不要就不再出。完整署名规范见 `_shared/credit.md`。用户要求纯 JSON、严格输出结构或关闭署名时省略回显。
 <!-- /credit:startup -->
+
+要求用已有历史、缓存或自研数据重放时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)。给出序列就直接调用 `strategy_replay.py`，没有序列时按指定来源和 §四取数。先列扣费结果、样本区间与理论风险，再列缺项和对结论的影响。不以卡内算例或指数样本代替目标标的。单买 Put 先确认无股，裸卖 Call 只核查风险，合成多头核对同价，比例价差先辨清买卖数量。
 
 仅按用户给定的假设情景算数时，按 [入口的题设计算](../elab/SKILL.md#题设计算) 直接执行 `elab-model/scripts/scenario.py`。不补造日期、来源、报价或账户。真实单据、规则和需要取数的任务沿用下文。
 
@@ -71,6 +73,7 @@ metadata:
 
 - 保留每个方案的警告，金额表区分股票、期权和合计。C11、C12 分列近月结算、远月欧式 Call 的条件估值、指派现金及库存。跨期估值不交给同到期工作台。
 - 只问情景或计算结果时直接给结论、表格、来源与限制，无需套完整卡片格式。标注 `[工具 strategy_cases 输出]`，保留输入来源与时点。
+- 指定内置数据时，读 `elab-research/references/tool-registry.md` 里的自研快照和本机缓存说明。用日线实际测算价格路径，列观察日、来源、到期保本距离和样本最差窗口。缺少逐腿报价时，不从平值 IV 推算成交价。
 - 历史价格窗口按 `elab-model/references/price-windows.md` 的命令调用 `price_windows.py`。复核卡片的指数样本时读 `references/price-evidence.md`。报告实际起止、收盘口径、窗口数、重叠与触及规则，标注 `[工具 price_windows 输出]`。历史价格变化不能推出合约胜率。
 
 核对同到期单据或指派后的股数，交给 `elab-options` 执行，区分已覆盖和未覆盖。卡片里的现金流与标的价格统计不能替代真实成交、账户保证金或历史策略收益。非期权策略按卡片自己的计算口径，只保留有关小节。

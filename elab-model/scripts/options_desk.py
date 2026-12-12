@@ -297,6 +297,15 @@ def classify(legs, settlement="physical"):
     if len(opts) == 1 and not stocks:
         lg = opts[0]
         return f"{lg['side']}_{lg['type']}"
+    if len(opts) == 2 and not stocks:
+        long_, short = sorted(opts, key=lambda leg: -leg["sign"])
+        if long_["type"] == "call" and long_["sign"] > 0 and short["sign"] < 0:
+            if (short["type"] == "put" and long_["strike"] == short["strike"]
+                    and long_["ratio"] == short["ratio"]):
+                return "synthetic_long"
+            if (short["type"] == "call" and long_["strike"] < short["strike"]
+                    and 2 * long_["ratio"] == short["ratio"]):
+                return "call_ratio"
     if len(opts) == 2 and not stocks and opts[0]["type"] == opts[1]["type"] \
             and opts[0]["sign"] != opts[1]["sign"] and opts[0]["ratio"] == opts[1]["ratio"] and opts[0]["strike"] != opts[1]["strike"]:
         short = next(lg for lg in opts if lg["sign"] < 0)
@@ -310,7 +319,8 @@ def classify(legs, settlement="physical"):
     return "custom"
 
 
-STRUCTURE_CN = dict(bull_put_spread="牛市看跌价差（BPS）", bear_put_spread="熊市看跌价差", bear_call_spread="熊市看涨价差",
+STRUCTURE_CN = dict(synthetic_long="合成现货", call_ratio="看涨比例价差（买一卖二）",
+                    bull_put_spread="牛市看跌价差（BPS）", bear_put_spread="熊市看跌价差", bear_call_spread="熊市看涨价差",
                     bull_call_spread="牛市看涨价差（BCS）", short_put="卖出看跌（sell put）", short_call="卖出看涨",
                     long_put="买入看跌", long_call="买入看涨", covered_call="备兑看涨（covered call）", custom="自定义组合")
 

@@ -25,6 +25,10 @@ METHODS = {
 # Each tuple is (option type, signed contracts per spread), in increasing strike order.
 # A named structure provides validation, never a default quote, date, size or strike.
 PATTERNS = {
+    "B05": [("call", 1), ("call", -2)],
+    "A09": [("call", 1), ("put", -1)],
+    "A12": [("call", -1)],
+    "A11": [("put", 1)],
     "A04": [("call", -1)],
     "A02": [('put', 1)],
     "A07": [('put', 1), ('call', -1)],
@@ -42,6 +46,12 @@ PATTERNS = {
     "C09": [('call', 1), ('call', -1), ('call', -1), ('call', 1)],
     "C10": [('put', -1), ('call', 1)],
 }
+STANDALONE = {
+    "B05": "高行权价以上每组净空一份看涨，上涨亏损无上限。被指派时买腿不会自动补足交割。",
+    "A09": "到期是线性多头敞口，没有现股股息。实物卖 Put 被指派须准备行权价乘交割数量的现金，保证金不等于最大亏损。",
+    "A12": "仅做风险识别。无覆盖卖出 Call 的上行亏损无上限，保证金和样本最差值都不能封顶。",
+    "A11": "单独买 Put，未计持股。实物行权需要交付标的，缺股可能形成空头。",
+}
 WITH_STOCK = {"A04", "A07", "A02"}
 
 
@@ -52,6 +62,8 @@ def expiry(c):
     dte = whole(c["dte"], "dte")
     scale = whole(c["contracts"], "contracts") * positive(c["multiplier"], "multiplier")
     shares = number(c.get("shares", 0), "shares", 0)
+    if k in STANDALONE and shares:
+        raise ValueError("this preset excludes stock, check the actual legs")
     if bool(shares) != ("stock_cost" in c):
         raise ValueError("provide shares and stock_cost together")
     cost = number(c.get("stock_cost", 0), "stock_cost", 0)
@@ -60,9 +72,9 @@ def expiry(c):
     prices = vector(c["prices"], "prices")
     if len(strikes) != len(pattern) or len(premiums) != len(pattern) or min(strikes) <= 0:
         raise ValueError("need one positive strike and one nonnegative quote per option")
-    if k == "C01":
+    if k in ("C01", "A09"):
         if strikes[0] != strikes[1]:
-            raise ValueError("a straddle requires equal strikes")
+            raise ValueError("this structure requires equal strikes")
     elif any(x >= y for x, y in zip(strikes, strikes[1:])):
         raise ValueError("strikes must increase")
     if k == "C07" and not math.isclose(strikes[1]-strikes[0], strikes[2]-strikes[1], abs_tol=1e-9):
@@ -89,6 +101,8 @@ def expiry(c):
         rows.append(dict(price=x, stock=round(stock, 6), options=round(total-stock+fees, 6),
                          total=round(total, 6)))
     warnings = ["单一标的、相同到期、普通线性兑付。按到期价计算，未模拟提前指派、股息、滑点、税费或融资。"]
+    if k in STANDALONE:
+        warnings.append(STANDALONE[k])
     if "fees" not in c:
         warnings.append("未提供交易费用，未扣费。")
     if shares and k in WITH_STOCK and shares > scale:
