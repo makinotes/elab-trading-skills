@@ -24,6 +24,10 @@ python3 -B elab-save/scripts/session_store.py journal --state-root "<状态根>"
 - 已授权的私有同步完成后，执行 journal 即可纳入本地新增的原档。工具不下载 GitHub 记录，不搜索未保存的对话、账户或其他状态根。补录旧聊天时，使用用户明确提供的片段并标原始日期和此次补录时间。
 - 回执 `journal.status` 为 ready、partial 或 failed。关注 `count`、`indexed`、`reused`、`legacy`、`skipped`、`missing_reports` 和可选的 `desk_error`。部分失败要说明范围。原档已写入、页面失败时仅重建页面，禁止为了刷新重复保存。
 
+## 本版变化
+
+手记只显示生成该页时的套件版本及随附摘要。固定本地文件在浏览器允许保存阅读状态时，每个版本首次展示会展开一次，之后仍能点开。工作台临时地址默认折叠。页面不会联网查版本，刷新手记也不安装软件。已有旧页面需重新生成后再载入。
+
 ## 可选的自动存档
 
 ~~~bash

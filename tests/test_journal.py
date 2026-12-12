@@ -76,6 +76,35 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(self.cli("journal")["count"], 1)
         self.assertEqual(self.entries()[0]["link"], "前档缺失")
 
+    def test_journal_carries_matching_installed_release_notes(self):
+        self.save()
+        page = self.page.read_text(encoding="utf-8")
+        payload = json.loads(page.split('id="entries" type="application/json">')[1].split("</script>")[0])
+        shared = ROOT / "_shared"
+        lines = (shared / "WHATS_NEW.md").read_text(encoding="utf-8").splitlines()
+        version = (shared / "SUITE_VERSION").read_text().strip()
+        self.assertEqual(lines[0], "# EdgeLab Trading Skills " + version)
+        self.assertEqual(payload["release"]["version"], version)
+        self.assertEqual(payload["release"]["changes"], [s[2:] for s in lines if s.startswith("- ")])
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_stale_or_absent_release_notes_do_not_block_archive(self):
+        import shutil
+        suite = self.base / "portable"
+        shutil.copytree(SCRIPT.parent, suite / "elab-save/scripts")
+        shared = suite / "_shared"
+        shared.mkdir()
+        (shared / "SUITE_VERSION").write_text("1.0.0")
+        self.save()
+        for old in (False, True):
+            if old:
+                (shared / "WHATS_NEW.md").write_text("# EdgeLab Trading Skills 0.9.0\n- obsolete")
+            subprocess.run([sys.executable, "-IBS", str(suite / "elab-save/scripts/session_store.py"),
+                            "journal", "--state-root", str(self.state)], check=True, capture_output=True)
+            payload = self.page.read_text(encoding="utf-8").split('id="entries" type="application/json">')[1]
+            self.assertIsNone(json.loads(payload.split("</script>")[0])["release"])
+            self.assertEqual(len(self.entries()), 1)
+
     def test_library_not_code(self):
         tag = "</script><img src=x onerror=alert(1)>"
         self.save(summary=tag, question=tag)

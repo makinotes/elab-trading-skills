@@ -271,7 +271,7 @@ class InstallSafetyTest(unittest.TestCase):
                               text=True, capture_output=True, check=True).stdout.strip()
 
     def prepare_upstream(self, broken_filter=False):
-        for file in ("install.sh", "update.sh"):
+        for file in ("install.sh", "update.sh", ".gitignore"):
             shutil.copy2(ROOT / file, self.source / file)
         (self.source / "scripts").mkdir()
         shutil.copy2(ROOT / "scripts" / "install_runtime.py",
@@ -330,6 +330,26 @@ class InstallSafetyTest(unittest.TestCase):
             self.assertEqual((dest / "elab" / "new.txt").read_text(), "new release")
         self.assertEqual((copy_dest / "_shared" / "personal.txt").read_text(), "keep")
         self.assertFalse((self.home / ".workbuddy" / "skills").exists())
+
+    def test_updater_accepts_its_log_but_protects_other_untracked_files(self):
+        old, new = self.prepare_upstream()
+        self.install()
+        log = self.source / ".update.log"
+        log.write_text("earlier output\n")
+        unrelated = self.source / "draft.log"
+        unrelated.write_text("keep")
+        self.assertNotEqual(self.update().returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), old)
+        self.assertEqual(unrelated.read_text(), "keep")
+        unrelated.rename(self.root / "draft.log")
+        with log.open("a") as output:
+            result = subprocess.run(["bash", "update.sh"], cwd=self.source, stdout=output,
+                                    stderr=subprocess.STDOUT, env=dict(os.environ, HOME=str(self.home)))
+        self.assertEqual(result.returncode, 0, log.read_text())
+        self.assertTrue(log.read_text().startswith("earlier output"))
+        self.assertIn("1.1.0", log.read_text())
+        self.assertEqual(self.git("rev-parse", "HEAD"), new)
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_update_preflight_failure_preserves_link_source_checkout(self):
         old, _ = self.prepare_upstream()

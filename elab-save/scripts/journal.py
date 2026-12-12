@@ -248,11 +248,28 @@ def _prior(page, prefix, rebuild):
     return {}
 
 
+def _release():
+    """Missing or inconsistent local notes must never prevent archiving."""
+    shared = Path(__file__).resolve().parents[2] / "_shared"
+    try:
+        with _dir(shared) as fd:
+            version = (_read(fd, "SUITE_VERSION", 64) or b"").decode().strip()
+            lines = (_read(fd, "WHATS_NEW.md", 8192) or b"").decode().splitlines()
+        if (re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version) and lines
+                and lines[0] == "# EdgeLab Trading Skills " + version):
+            changes = [line[2:] for line in lines[1:] if line.startswith("- ")]
+            if changes:
+                return dict(version=version, changes=changes)
+    except (OSError, ValueError):
+        pass
+    return None
+
+
 def _render(rows, skipped, prefix, updated, custom):
     base = Path(__file__).resolve().with_name("journal.html").read_text(encoding="utf-8")
     code = base.split("<script>", 1)[1].split("</script>", 1)[0]
     integrity = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
-    blob = json.dumps(dict(schema=SCHEMA, library=digest(prefix)[:20], updated=updated, skipped=skipped, custom=custom, items=rows),
+    blob = json.dumps(dict(schema=SCHEMA, library=digest(prefix)[:20], updated=updated, skipped=skipped, custom=custom, release=_release(), items=rows),
                       ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     blob = blob.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
     html = base.replace("@@SCRIPT_HASH@@", integrity).replace("@@JOURNAL@@", blob).encode()

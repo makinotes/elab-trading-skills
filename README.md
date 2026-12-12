@@ -150,7 +150,11 @@ cp -R elab-skills/elab* elab-skills/_shared ~/你的agent/skills/   # _shared �
 
 ## 更新
 
-skill 会持续迭代。**一键更新（推荐）**——在 elab-skills 目录里跑：
+默认手动更新。安装后可以问 `/elab 这次更新了什么`，查看本机套件版本和[本版摘要](_shared/WHATS_NEW.md)。[GitHub 发布记录](https://github.com/makinotes/elab-trading-skills/releases)展示公开版本。两者可能不同。
+
+**老用户恢复更新**　如果已开启自动更新，日志却反复提示“更新需要干净的 Git 工作树”，在原仓库运行 `git status --short`。只有一行 `?? .update.log`，且当前为跟踪官方 main 的分支时，执行一次 `git pull --ff-only && bash update.sh`，原有定时设置可以保留。若还有其他改动，先备份并核对，不要清空工作树或提交日志。
+
+**常规更新**　在原 elab-skills 仓库目录中执行
 
 ```bash
 bash update.sh
@@ -161,7 +165,7 @@ bash update.sh --to vX.Y.Z   # 将 vX.Y.Z 换成 Tags 中实际存在的版本�
 
 默认更新会先备份受影响的源码顶层目录（包含其中的 ignored 文件，需要相应磁盘空间）。Git 检出失败时直接恢复原文件与安装，并把失败现场保留在仓库旁的 `.elab-checkout-backup-*` 目录，控制台会给出路径；确认不需要其中的改动后再手动清理。
 
-**自动更新（可选，一次性设置）**——跑一次，之后每天自动跟进最新版：
+**自动更新（可选）**　适用于支持 cron 的环境。仅在本人希望每天自动跟进上游分支时运行一次。依赖定时环境中的 Git、Python、网络和仓库权限。
 
 ```bash
 bash install-autoupdate.sh        # 默认每天 9:00；bash install-autoupdate.sh 21 改 21:00
@@ -170,7 +174,7 @@ bash install-autoupdate.sh        # 默认每天 9:00；bash install-autoupdate.
 > 手动等价：`git pull` 后，cp 装的重跑一次 `bash install.sh`，软链装的即自动生效。
 > 每次改动都记在 `CHANGELOG.md`（版本 + 一句话），pull 完扫一眼就知道变了什么。
 > 正式版本使用 `vX.Y.Z` Git tag；`--to` 只接受已发布 tag，方便错误版本快速回退。
-> ⚠️ 自动更新 = 主理人 push 后静默跟进；想先看变更再更就别开，用手动。
+> 自动更新会把运行结果写到原仓库的 `.update.log`，不会发系统通知。更新成功后可开新会话询问本版变化。下次存档或说“刷新投研手记”会在同一手记页展示生成时的版本摘要。已打开的旧 HTML 需要重新载入。
 
 > ⚠️ **本地改过 skill 文件的注意**：清单内的套件文件会被新版本替换，先备份；未管理文件在复制模式保留。软链安装的源码有本地改动时，`update.sh` 会停止。想自定义，三选一：
 > ① 改进建议**提 PR**（见 `CONTRIBUTING.md`），合并后所有人受益；

@@ -1,4 +1,5 @@
 .DS_Store
+/.update.log
 *.local.json
 .env
 __pycache__/

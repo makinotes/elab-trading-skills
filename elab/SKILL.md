@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.7.0"
+  version: "0.7.1"
   last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["elab-save/references/journal.md", "elab-model/references/bull-call.md", "references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
+  requires: '["_shared/WHATS_NEW.md", "_shared/SUITE_VERSION", "elab-save/references/journal.md", "elab-model/references/bull-call.md", "references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
   outputs: "[]"
 ---
 
@@ -37,6 +37,8 @@ metadata:
 
 先判断用户要完成的事，不替用户选择交易方向、时点或合约。
 
+- 「这次更新了什么」「我的版本」「怎么更新 Skills」是软件问题。先读安装目录的 `_shared/SUITE_VERSION`，与 [本版摘要](../_shared/WHATS_NEW.md) 标题核对。报告套件版本和匹配的变化，区分本次修复与近期功能。版本不符或摘要缺失时只报可核实的内容。可附[发布记录](https://github.com/makinotes/elab-trading-skills/releases)。未核对远端不声称已是最新版。询问不会触发升级、自动更新、行情查询或存档。默认手动更新，已有 Git 安装见[更新步骤](https://github.com/makinotes/elab-trading-skills#更新)。刷新手记、刷新报价走各自入口。
+- 旧版自动更新日志提示工作树不干净时，先在原 Git 仓库核对上游和 `git status --short`。仅当分支跟踪官方 main 且只见 `?? .update.log`，才建议一次性 `git pull --ff-only && bash update.sh`。其他改动先备份核对，不要清空工作树或提交日志。更新成功后开新会话核对版本。
 - 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
 - 「打开投研手记」「最近研究了什么」「以后自动存档」「我的策略」「点刷新重算固定价差」走 [elab-save 的本机入口](../elab-save/references/journal.md)。区分重建手记与刷新行情。不会因查看、刷新、导出就替用户追加一份研究结论。
 - 牛市看涨价差（B01）的区间筛选、预算比较、固化参数或生成交互报告，走 [B01 流程](../elab-model/references/bull-call.md)。用 elab-strategy 核对结构和风险，elab-research 取数，elab-model 计算。需要保存时同时调用 elab-save。
