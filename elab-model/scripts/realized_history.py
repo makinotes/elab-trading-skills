@@ -110,3 +110,43 @@ def regime_groups(days, closes, lookback, threshold, annualization=252):
     for i, hv in enumerate(_rolling_hv(returns, lookback, annualization), lookback):
         groups[i] = "below" if hv < threshold else "at_or_above"
     return groups
+
+
+def from_rows(data):
+    """Standalone calculation for dated examples, without a fictitious spot or expiry."""
+    if not isinstance(data, dict) or set(data) - {"through", "closes", "lookbacks", "annualization"}:
+        raise ValueError("unknown fields")
+    cutoff = data["through"]
+    if date.fromisoformat(cutoff).isoformat() != cutoff or not isinstance(data["closes"], list):
+        raise ValueError("invalid cutoff or series")
+    days, closes, previous = [], [], None
+    for pair in data["closes"]:
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("expected date, close pairs")
+        day, value = pair
+        if date.fromisoformat(day).isoformat() != day or (previous and day <= previous):
+            raise ValueError("expected ascending, unique dates")
+        previous = day
+        if day <= cutoff:
+            days.append(day)
+            closes.append(value)
+    out = summarize(days, closes, data["lookbacks"], data.get("annualization", 252))
+    out.update(through=cutoff, excluded=len(data["closes"])-len(days))
+    returns = _log_returns(days, closes)
+    for window in out["windows"]:
+        if window["hv"] is not None:
+            sample = returns[-window["lookback"]:]
+            window.update(mean_log_return=math.fsum(sample)/len(sample),
+                          daily_sd=window["hv"]/math.sqrt(out["annualization"]))
+            if len(sample) <= 20:
+                window["log_returns"] = sample
+    return out
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    try:
+        print(json.dumps(from_rows(json.load(sys.stdin)), allow_nan=False))
+    except (KeyError, ArithmeticError, TypeError, ValueError):
+        sys.exit("Invalid closes, cutoff or lookbacks")

@@ -2,6 +2,10 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.14.1：直接核算题给历史序列（开发版）
+
+- elab 0.6.22、elab-model 0.9.1 支持只用截止日和收盘序列算历史波动率。题给盘口可直接验证逐腿收付。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.14.0：逐腿行情、波动率与到期样本（开发版）
 
 - elab-research 0.9.0 增加可选的本机富途标准美股期权快照，以及已授权雷达导出的平值 IV 覆盖核对。

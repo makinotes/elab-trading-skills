@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.21"
+  version: "0.6.22"
   last_updated: "2026-12-12"
   visibility: "public"
   requires: '["references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
@@ -39,7 +39,9 @@ metadata:
 
 - 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
 - 用户要存档、接续、补记或更正时优先走状态流程。仅保存直接读 `elab-save/SKILL.md`。接续先读 `elab-restore/SKILL.md`，用同一项目与状态根核实历史。核对已提供的成交、撤单、个人上限或规则变化时交给 `elab-trade/SKILL.md` 的股数核对与交易一致性章节。用户只核对时只读。只把已知明细交给计算工具，不猜日期、状态和规则。
-- 要用内置数据、按期权盘口或不同波动环境评估策略时，读[逐腿核对](../elab-model/references/quote-study.md)。买入取 ask、卖出取 bid，按真实配比和费用核算。先说明报价时间差、数量是否够、样本是否匹配。持有到期与中途反向平仓分开算。题给数据足够时就地计算，严禁补造日期、报价和成交。历史波动率按截止日前后筛选，只保留不晚于指定时点的收盘，区分 HV 与 IV。
+- 用户已在题中给出完整历史价或假设盘口，且只要求算数时，直接按下两条用一次本地计算核对，省略取数、路由表和其他参考文件。只有需要读取快照、取真实报价或历史记录时才读[逐腿核对](../elab-model/references/quote-study.md)。
+- 题给收盘序列求 HV，直接执行 `python3 -B elab-model/scripts/realized_history.py`，标准输入 JSON 含 through 截止日、closes 数组（每行 [日期,价格]，日期为 YYYY-MM-DD）、lookbacks 收益段数数组、annualization 年化期数。不需参考价或期权参数。只保留不晚于截止时点的收盘。说明历史样本与期权价格隐含的未来波动的期限差异。
+- 题给盘口买取 ask、卖取 bid，按配比核验该侧数量，区分中间价与假设足量的收支。用下节情景工具或一次本地标准库计算，分别列开仓、反向平仓累计和持有到期的净损益。不能补造时点，错配的样本单列并剔出分母。
 - 按历史序列重放、以本机缓存或自研数据检验到期损益时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)，执行 `strategy_replay.py`。题中已给序列就直接用，不联网。合成多头应分开说明价格敞口与含费净损益，报出相对参考价买股的成本差。另有指定结算价时再按下节计算。实际数据按来源权限处理。
 - 只要求核算题设中的已知数值、虚构或假设情景时，直接按下节调用 `elab-model`。不需要连接账户或读取存档。若含外部材料，先执行上面的数据边界。
 - 用户要研究、查卡、解释策略依据、检查真实单据、保证金、实时行情或使用账户时，读[完整路由表](references/routing.md)并执行对应 Skill。券商选择和接入先读 `_shared/broker-connectors.md`，只读连接不授权安装、下单或交易。

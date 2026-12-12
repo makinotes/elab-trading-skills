@@ -7,7 +7,7 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.9.0
+version: 0.9.1
 last_updated: 2026-12-12
 visibility: public
 requires:
@@ -54,6 +54,7 @@ outputs:
 
 | 触发信号 | 脚本 + 子命令 | 说明 | 费用 |
 |---|---|---|---|
+| 仅给定日期与收盘价计算 HV | `realized_history.py` | [题给日线输入](references/quote-study.md)，不需要合约或模拟起始价 |
 | 逐腿快照、匹配已到期样本或历史波动率 | `quote_study.py`、`strategy_replay.py` | [逐腿核对](references/quote-study.md)，区分盘口参考、压力测算与历史模拟 |
 | 用已有日线重放同到期损益 | `strategy_replay.py` | [历史冲击](references/strategy-replay.md)，分开报告样本极值与理论边界 |
 | 按卡比较持股保护、模拟交割、核算车轮与续保、组合配置、偏度、期限结构或突破条件 | `strategy_cases.py <本地 JSON>` | 先按 `elab-strategy` 的卡片选方法。跨期只支持卡片规定的近月到期情景（登记表 §十一） | 免费·纯本地计算 |

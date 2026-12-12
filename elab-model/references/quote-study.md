@@ -22,7 +22,9 @@
 
 ## 历史波动率
 
-直接按[重放入口](strategy-replay.md)传入 `"realized":{"lookbacks":[20,60],"annualization":252}`。只算标的时 cases 传空数组。年化历史波动率 HV 取最近 N+1 个相邻收盘的 N 段对数收益率，以 N−1 作样本方差分母，标准差乘年化期数平方根。默认美股 252。确认复权、公司行动和日历缺口。百分位是先前完整窗口中严格低于当前 HV 的比例，值域 0 至 1，不含本次。样本不足保持空值并报告缺项。[Fidelity 历史波动率公式](https://www.fidelity.com/webcontent/ap002390-mlo-content/20.04/pdf/strategyEvaluatorHowTo.pdf#page=25)
+只给定离散收盘序列时，用 `python3 -B elab-model/scripts/realized_history.py` 读取标准输入 JSON。through 是含首尾的截止日期，closes 为按日期升序的 [日期,收盘价] 数组，lookbacks 为收益段数数组，annualization 为年化期数。输出截去的行数与最后实际观测日。至多 20 段的完整窗口附各段对数收益。缺记录不补值。数据和历史波动率要沿用其来源权限。
+
+需要同时测算策略时，直接按[重放入口](strategy-replay.md)传入 `"realized":{"lookbacks":[20,60],"annualization":252}`。只算标的时 cases 传空数组。年化历史波动率 HV 取最近 N+1 个相邻收盘的 N 段对数收益率，以 N−1 作样本方差分母，标准差乘年化期数平方根。默认美股 252。确认复权、公司行动和日历缺口。百分位是先前完整窗口中严格低于当前 HV 的比例，值域 0 至 1，不含本次。样本不足保持空值并报告缺项。[Fidelity 历史波动率公式](https://www.fidelity.com/webcontent/ap002390-mlo-content/20.04/pdf/strategyEvaluatorHowTo.pdf#page=25)
 
 如有指定分组条件，另在 realized 内同时给 lookback 和 threshold（年化小数），按起点日及此前的 N 段收益率分成 below、at_or_above、missing。by_realized 与 VIX、VIX3M 的 by_start 各自独立。IV 减 HV 后乘 100 才是百分点差。两种期限、时点和来源都要保留，单一差值不能证明真实盈利或适用性。历史雷达的浮动到期日列表也不能当作固定期限 IV。
 

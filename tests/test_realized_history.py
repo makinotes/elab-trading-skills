@@ -118,5 +118,19 @@ class RealizedHistoryTest(unittest.TestCase):
                 rh.summarize(dates, [1, 1], [2])
 
 
+class DatedInput(unittest.TestCase):
+    def test_future_row_and_short_history(self):
+        cfg = dict(through="2025-01-03", lookbacks=[2, 3],
+                   closes=[["2025-01-01", 100], ["2025-01-02", 110],
+                           ["2025-01-03", 100], ["2025-01-04", 500]])
+        out = rh.from_rows(cfg)
+        self.assertEqual(out["excluded"], 1)
+        self.assertAlmostEqual(out["windows"][0]["mean_log_return"], 0)
+        self.assertIsNone(out["windows"][1]["hv"])
+        self.assertEqual(len(out["windows"][0]["log_returns"]), 2)
+        with self.assertRaises(ValueError):
+            rh.from_rows(dict(cfg, closes=cfg["closes"]*2))
+
+
 if __name__ == "__main__":
     unittest.main()
