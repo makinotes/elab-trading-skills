@@ -2,6 +2,11 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.14.0：逐腿行情、波动率与到期样本（开发版）
+
+- elab-research 0.9.0 增加可选的本机富途标准美股期权快照，以及已授权雷达导出的平值 IV 覆盖核对。
+- elab-model 0.9.0、elab-strategy 0.4.2、elab 0.6.21 区分同日参考、限时报价及逐笔历史模拟，按历史波动率分组，核对报价方向、时间差、数量及结算数据。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.13.1：合成现货的持股对照（开发版）
 
 - elab 0.6.20、elab-model 0.8.1、elab-strategy 0.4.1 在重放中列出合成多头与参考价买入等量股票的整笔净损益差，单列费用、股息和融资口径。

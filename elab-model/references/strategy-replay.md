@@ -2,6 +2,8 @@
 
 适用于[登记表 §十一](model-registry.md)的同到期结构。先核对标的、价格基准、方向、合约规格、参考价及其时点。只使用题设时不连账户、不取外部行情。需要数据时按 [取数顺序和来源权限](../../_shared/schema.md) 和 [登记工具](../../elab-research/references/tool-registry.md) 执行。用户只允许特定来源时，不另换来源。
 
+逐腿报价、按起点历史波动率分组和匹配已到期样本见[逐腿核对](quote-study.md)。
+
 ## 直接使用已给序列
 
 从套件根执行 `python3 -B elab-model/scripts/strategy_replay.py`，标准输入传一个 JSON。以下为虚构示例。

@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from price_windows import paths, iso_day, read_series
 from strategy_cases import PATTERNS, expiry, desk
 from strategy_inputs import exact, positive, required, whole
+from realized_history import regime_groups, summarize
 
 
 def cached(name, symbol, currency, root):
@@ -94,7 +95,16 @@ def series(h, symbol, currency, root):
     return h["source"], h["basis"], h["closes"], 0
 
 
-def project(case, prices, windows, days, horizon, show_all, spot, earnings, groups):
+def group_summary(groups, rows):
+    result = {}
+    for label in sorted(set(groups)):
+        values = [r["total"] for r, group in zip(rows, groups) if group == label]
+        result[label] = dict(count=len(values), negative=sum(v < 0 for v in values),
+                             worst_observed=min(values), best_observed=max(values))
+    return result
+
+
+def project(case, prices, windows, days, horizon, show_all, spot, earnings, groups, hv_groups):
     if case["id"] not in PATTERNS or "prices" in case:
         raise ValueError("provide a fixed expiry structure without prices")
     result = expiry(dict(case, prices=prices))
@@ -131,11 +141,9 @@ def project(case, prices, windows, days, horizon, show_all, spot, earnings, grou
             pl_minus_stock=round((spot-strike)*units + cash, 6))
         result["warnings"].append("持股基准按参考价买入等量股票且不另计股票费用。价差为合成组合损益减持股损益，未计分红与融资。")
     if groups:
-        result["by_start"] = {}
-        for label in sorted(set(groups)):
-            values = [r["total"] for r, group in zip(rows, groups) if group == label]
-            result["by_start"][label] = dict(count=len(values), negative=sum(v < 0 for v in values),
-                                             worst_observed=min(values), best_observed=max(values))
+        result["by_start"] = group_summary(groups, rows)
+    if hv_groups:
+        result["by_realized"] = group_summary(hv_groups, rows)
     if show_all:
         result["windows"] = [event(i) for i in range(len(rows))]
     return result
@@ -143,7 +151,7 @@ def project(case, prices, windows, days, horizon, show_all, spot, earnings, grou
 
 def replay(cfg, root=None, context=None):
     fields = "source as_of currency symbol spot horizon history cases"
-    exact(cfg, fields + " start details volatility")
+    exact(cfg, fields + " start details volatility realized")
     required(cfg, *fields.split())
     if not isinstance(cfg["history"], dict) or not isinstance(cfg["cases"], list) or type(cfg.get("details", False)) is not bool:
         raise ValueError("expected cases array and optional boolean details")
@@ -202,6 +210,18 @@ def replay(cfg, root=None, context=None):
         regime = dict(sources=cfg["volatility"], matched=len(aligned), missing=groups.count("missing"),
                       first=aligned[0] if aligned else None, last=aligned[-1] if aligned else None)
         warnings.append("按窗口起点同日 VIX 和 VIX3M 收盘分组，缺任一项单列，未前填。仅描述市场背景。")
+    hv, hv_groups = None, []
+    if "realized" in cfg:
+        params = cfg["realized"]
+        exact(params, "lookbacks annualization lookback threshold")
+        annualization = params.get("annualization", 252)
+        hv = summarize(days, closes, params["lookbacks"], annualization)
+        if "threshold" in params or "lookback" in params:
+            hv_groups = regime_groups(days, closes, params["lookback"], params["threshold"],
+                                      annualization)[:-horizon]
+            hv["group_rule"] = dict(lookback=params["lookback"], threshold=params["threshold"],
+                                    missing=hv_groups.count("missing"))
+        warnings.append("历史波动率按收盘对数收益和样本标准差年化。分组只用窗口起点及之前的收盘，不替代合约 IV。")
     if days[-1] != cfg["as_of"]:
         warnings.append("样本早于截止日，不代表当日行情。")
     if basis == "close":
@@ -218,8 +238,8 @@ def replay(cfg, root=None, context=None):
                 history=dict(source=source, basis=basis, first=days[0], last=days[-1],
                              lag_days=(cutoff-iso_day(days[-1])).days, observations=len(days),
                              excluded=excluded, unconfirmed=unconfirmed),
-                volatility=regime, horizon=horizon, count=len(windows), low=min(prices), high=max(prices),
-                cases=[project(c, prices, windows, days, horizon, cfg.get("details", False), spot, earnings, groups)
+                volatility=regime, realized=hv, horizon=horizon, count=len(windows), low=min(prices), high=max(prices),
+                cases=[project(c, prices, windows, days, horizon, cfg.get("details", False), spot, earnings, groups, hv_groups)
                        for c in cfg["cases"]], warnings=warnings)
 
 

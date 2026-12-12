@@ -69,6 +69,12 @@
 - 已获授权的美股会员查询执行 `python3 <本 Skill 目录>/scripts/strategy_context.py --symbol <大写代码> --date <北京时间业务日>`，沿用上面的专用客户端与失败处理。先查目录，只查目录实际列出的收盘时段、期权、恐慌三个相关数据集，按精确日期与标的取可用数值。缺失、重复、未就绪或日期不符的条目不用于计算。局部失败须读 gaps 和 missing，限流停止。保留 access=member，本地文件只供本人使用。无逐合约报价。
 - 用户指定本地行情时，`elab-model/scripts/strategy_replay.py` 可只读当前状态根下 strategy/data 中指定的标的与 VIX、VIX3M 日线 CSV，或 cache/yahoo 或 cache/yahoo-nav 的单标的日线文件，标记为本机缓存的公开行情。按[重放说明](../../elab-model/references/strategy-replay.md)核对时点和单位。缓存与会员接口分列，不能互相冒充。
 
+### 逐腿行情与已授权雷达导出
+
+- 仅在按共享选择规则已选富途且已授权读取报价时，复用已运行的 OpenD 和已安装的官方 Python SDK。执行 `python3 -B <本 Skill 目录>/scripts/option_snapshot.py --symbol <美股代码> --expiry <日期> --strikes <已指定行权价列表>`。仅访问本机 OpenD 的行情接口。按给定到期日读取[期权链](https://openapi.futunn.com/futu-api-doc/en/quote/get-option-chain.html)，匹配标准美股合约后同批读[市场快照](https://openapi.futunn.com/futu-api-doc/en/quote/get-market-snapshot.html)。只支持每张对应 100 股，IV 百分数转年化小数。不能自行选择真实合约，不能自动安装、登录、订阅或调用交易。无权限、非标或日期不符时如实说明。
+- 按共享状态根，把结果保存到仅本人可读的本地文件，按[逐腿核对](../../elab-model/references/quote-study.md)使用。资料保留 private。行情最后更新时间和标的更新时点分别核对；盘后、延迟及不同时点的快照只能在明确指定的时点和用途下使用。
+- 用户明确提供本人有权使用的历史雷达导出目录时，可执行 `python3 -B <本 Skill 目录>/scripts/radar_history.py --exports <目录> --symbol <代码> --start <起日> --through <末日>`。只读取区间内以业务日期命名的 JSON，取同标的平值 IV、生成时间与列出的到期日。缺失与不可用日期分开计数。不得用来替代要求实时会员接口的任务，不读取网站后台或账户信息。
+
 ### 可选研究 Agent（逐项验证）
 - 能力发现、权限、证据核验与候选官方链接统一见 `external-research.md`。未安装/未实测的项目不标成已支持。
 - FinGPT、FinRobot、TradingAgents等不能凭名称统一判无效，也不能凭回测宣传判有效；分别评估研究流程价值、数据可靠性、成本和收益证据。研究引擎输出与原始行情/财报数据区分。
