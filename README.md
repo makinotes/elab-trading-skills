@@ -41,7 +41,16 @@
 
 在分析后说“把这次问题、追问和结论存档”。以后说“打开投研手记”，回到同一本地页面。按日期翻阅，搜索原问题，查看前一次判断和后续更正。想保留今后每次完整分析，可以说“以后完整分析自动存档”，也能随时关闭。
 
-用自己的报价或已授权的富途 OpenD，按标的、期限和预算[比较牛市看涨价差](elab-model/references/bull-call.md)。打开“我的策略”后可以自己定义参数，点击刷新比较前后两次报价。支持一组标准美股看涨价差。历史分析页保留当时的快照。
+说“/elab 打开我的策略工作台”，自己填写或导入参数，保存后按需刷新。可以固定十种策略，比较同一组参数前后的结果。原分析页保留当时的快照。期权每次按当时盘口重估开仓，实际持仓盈亏需要另用成交记录核算。
+
+| 想核对什么 | 可固定的策略 |
+|---|---|
+| 到期盈亏、接股或交股义务 | A04 备兑 Call、A05 现金担保卖 Put、A06 车轮单轮、[B01 牛市看涨价差](elab-model/references/bull-call.md)、B02 牛市认沽价差、C06 铁鹰 |
+| 近月到期时的义务和远月剩余价值 | C11 看涨日历价差、C12 看涨对角价差 |
+| 组合跌幅与保护效果 | F03 用 ETF Put 保护组合 |
+| VIX 和期限结构对应的档位 | F02 VIX 波动率分档 |
+
+期权可导入快照或按授权读取本机富途 OpenD。F02 默认查本机日线，也可单独启用 Cboe 公开日线。工作台不读取账户、不下单。
 
 [固定入口、离线阅读与本机刷新](elab-save/references/journal.md) · [保存和恢复](elab-save/README.md)
 
@@ -232,6 +241,8 @@ Give each trading decision a rationale, a record, and a review. These 14 skills 
 The skills run inside your existing agent using `SKILL.md` instructions, scripts, and shared record formats. Available behavior depends on the host, installed tools, dependencies, and data permissions. You make the trading decisions; broker connections are read-only.
 
 The [strategy index](elab-strategy/references/index.md) covers 37 standalone cards and two variants. Compare scenarios on the same position or resume a saved project to check fills, cancellations, pending orders and personal limits. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
+
+The [local strategy desk](elab-save/references/journal.md) saves ten strategy types. Refresh a fixed set of options with your own snapshot or authorized Futu OpenD quotes. For VIX bands, use local daily closes or explicitly enable on-demand Cboe downloads. The desk does not read accounts or place orders.
 
 The source is public and noncommercial use is free. One optional mode in `elab-research` reads EdgeLab's own data (a fear index and crowding radar) and needs a member token. Without a token, public data paths may be available depending on installed tools and source availability.
 

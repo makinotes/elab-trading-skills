@@ -7,11 +7,12 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.10.0
+version: 0.11.0
 last_updated: 2026-12-12
 visibility: public
 requires:
   - "B01 使用 scripts/bull_call_run.py、bull_call.py、spread_report.py 和同名 HTML、strategy_refresh.py，依赖 elab-save 与可选的 elab-research/scripts/call_chain.py"
+  - "工作台刷新使用 scripts/strategy_refresh.py、income_refresh.py、horizon_refresh.py、term_scenarios.py、desk_history.py、vol_regime.py、price_windows.py、realized_history.py，配合 elab-research/scripts/desk_snapshot.py 和 elab-save/scripts/desk_sources.py"
   - "scripts/quote_study.py 依赖 strategy_replay.py 和 strategy_cases.py。详见 references/quote-study.md"
   - "scripts/strategy_replay.py 依赖 price_windows.py、realized_history.py 和 strategy_cases.py。输入见 references/strategy-replay.md"
   - "scripts/scenario.py 依赖 strategy_cases.py。scripts/strategy_cases.py 与同目录的 strategy_inputs.py、strategy_paths.py、strategy_portfolio.py、strategy_signals.py、term_scenarios.py、options_desk.py 配套。scripts/price_windows.py 独立。详见 references/strategy-cases.md 与 references/price-windows.md"
@@ -22,7 +23,7 @@ requires:
   - "scripts/vol_regime.py 独立运行，不 import 其他脚本；只读用户提供的本地 CSV / JSON，不联网"
   - "scripts/strike_history.py 独立运行，不 import 其他脚本；只读用户提供的本地 CSV / JSON，不联网"
 outputs:
-  - "B01 私人离线试算页与参数对照"
+  - "B01 私人离线试算页与参数对照，工作台固定策略的情景核算或收盘分档"
   - "脚本 stdout：JSON（AI 只读不改）"
   - "调用方 AI 输出：人话解读（须过 _shared/schema.md §三 标签 lint）"
 ---
@@ -52,7 +53,7 @@ outputs:
 
 按编号、名称比较情景时，先读 `elab-strategy/references/index.md` 和对应卡片，再读[情景说明](references/strategy-cases.md)。历史价格窗口单独走[价格分布](references/price-windows.md)。
 
-B01 按预算与日期范围核对一组牛市看涨价差，读[筛选与报告](references/bull-call.md)。已固定参数的刷新走 [elab-save 工作台](../elab-save/references/journal.md)，使用同一计算口径。
+B01 按预算与日期范围核对一组牛市看涨价差，读[筛选与报告](references/bull-call.md)。已固定参数的刷新走 [elab-save 工作台](../elab-save/references/journal.md)。A04、A05、A06 单轮、B02 和 C06 核算到期损益。C11、C12 在近月到期时分列空头义务与远月 Call 条件估值。F03 依用户给定的 β 分列组合盈亏和 ETF Put 赔付。这三种的预算只检查开仓支出。新增八种期权可附报价日前的 HV20，不能用它补远月 IV。F02 用最近连续的共同收盘序列确认档位，回测另用 vol_regime.py。
 
 ## 模型路由表
 

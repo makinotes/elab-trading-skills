@@ -10,6 +10,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "elab-save/scripts"))
 sys.path.insert(0, str(ROOT / "elab-model/scripts"))
+sys.path.insert(0, str(ROOT / "elab-research/scripts"))
 import desk_store
 import journal
 import session_store
@@ -68,6 +69,37 @@ class DeskTest(unittest.TestCase):
         with self.assertRaises(session_store.StoreError):
             self.query("save", spec=dict(self.spec, name="密码：示例"))
         self.assertFalse((self.root / "sessions").exists())
+
+    def test_mix_models_with_old_collection(self):
+        first = self.query("save", spec=self.spec)["id"]
+        self.query("refresh", id=first, snapshot=self.snap)
+        old = self.directory / "strategies.json"
+        baseline = old.read_bytes()
+        spec = dict(self.spec, strategy="A04", basis=110, strikes=[105])
+        new = self.query("save", spec=spec)["id"]
+        self.query("refresh", id=new, snapshot=self.snap)
+        record = self.directory / "models.json"
+        self.assertEqual(record.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(old.read_bytes(), baseline)
+        with self.assertRaisesRegex(ValueError, "stale_snapshot"):
+            self.snap["quotes"][1]["stamp"] = "2025-01-03T15:59:57-05:00"
+            self.query("refresh", id=new, snapshot=self.snap)
+        items = self.query("list")["items"]
+        self.assertEqual([r["id"] for r in items], [new, first])
+        self.assertEqual([len(r["history"]) for r in items], [1, 1])
+        before = record.read_bytes()
+        self.query("save", id=first, spec=dict(self.spec, name="Renamed"))
+        self.assertEqual(record.read_bytes(), before)
+        self.assertEqual(session_store.update_journal(self.root)["strategies"], 2)
+        with self.assertRaisesRegex(ValueError, "invalid_request"):
+            self.query("refresh", id=new, feed="cboe")
+
+    def test_invalid_strategy_and_index(self):
+        for update in (dict(strategy="X04"), dict(strategy="B02", symbol="SPX"),
+                       dict(strategy="C06", strikes=[1, 2, 3]), dict(strategy="B02", fees=-1)):
+            with self.assertRaisesRegex(ValueError, "invalid_spec"):
+                self.query("save", spec=dict(self.spec, **update))
+        self.assertEqual([], self.query("list")["items"])
 
     def test_no_follow_on_storage(self):
         other = self.root / "example"

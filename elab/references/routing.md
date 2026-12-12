@@ -44,7 +44,9 @@
 | **我自己交易**：记决策/立案/持仓/平仓复盘 · 诊断我的持仓/交割单 · 炼 playbook | `elab-trade`（三 mode 合一） | 免费（纯本地操作） |
 | **向外投研**：深度研究一只票/期权/主题（编排工具 + 强制自我证伪出中性研报） | `elab-research` | 方法免费；**自研数据（会员）= 恐慌指数/拥挤度/期权异动/机构持仓(13F)/港美股扫描等——无会员 key 的 AI 取不到**，需 token |
 | 用指定研究方法分析、对比财报、研究产业链/事件/波动率、请外部研究 Agent 找证据 | `elab-research`，先选方法与执行方式；指定券商时先处理共享连接 | 外部项目需现场核验接口，不因点名而自动安装；用户方法不自动公开 |
-| 投研手记、整理旧档、自动存档开关、我的策略与固定参数刷新 | [elab-save](../../elab-save/references/journal.md) | 本机运行，行情需要用户自己的权限 |
+| 投研手记、整理旧档、自动存档开关 | [elab-save](../../elab-save/references/journal.md) | 查看或重建手记不触发行情查询 |
+| 已成交，想知道持仓盈亏或平仓净收付 | elab-options，跨期情景联动 elab-model | 核对真实成交与退出报价。固定参数刷新的新开仓试算不能当作持仓盈亏 |
+| 我的策略、保存参数或按原参数刷新 A04、A05、A06、B01、B02、C06、C11、C12、F02、F03 | [elab-save 本机工作台](../../elab-save/references/journal.md) | 期权用输入快照或已授权的富途行情。F02 可用本机日线，按授权单独启用 Cboe |
 | B01 牛市看涨价差按预算筛选、交互试算 | [elab-strategy 与 elab-model](../../elab-model/references/bull-call.md) | 支持自带报价 |
 | 存当前分析 | `elab-save` | 免费 |
 | 接着上次分析 | `elab-restore` | 免费 |

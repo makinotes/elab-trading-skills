@@ -14,6 +14,7 @@ import desk_store
 import session_store
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "elab-model/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "elab-research/scripts"))
 import spread_report
 import strategy_refresh
 
@@ -93,7 +94,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n), object_pairs_hook=session_store._unique_object,
                               parse_constant=session_store._invalid_constant)
             response = desk_store.request(journal, strategy_refresh, self.server.root,
-                                          data, self.server.futu, session_store._reject_credentials)
+                                          data, self.server.futu, session_store._reject_credentials,
+                                          cboe=self.server.cboe)
+            response["cboe"] = self.server.cboe
         except strategy_refresh.RefreshError as e:
             response = {"error": str(e)}
         except (OSError, ValueError, KeyError, TypeError, RecursionError, session_store.StoreError):
@@ -104,11 +107,12 @@ class Handler(BaseHTTPRequestHandler):
 class Desk(ThreadingHTTPServer):
     request_queue_size = 8
 
-    def __init__(self, root, futu):
+    def __init__(self, root, futu, cboe=False):
         self.root, self.folder = journal._paths(root)
         session_store.update_journal(root, prepare=True)
         session_store.update_journal(root)
         self.futu = futu
+        self.cboe = cboe
         self.prefix = "/" + secrets.token_urlsafe(32) + "/"
         super().__init__(("127.0.0.1", 0), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
@@ -124,10 +128,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--state-root", required=True, type=Path)
     parser.add_argument("--futu", action="store_true", help="enable explicit, read-only OpenD refreshes")
+    parser.add_argument("--cboe", action="store_true", help="enable on-demand public VIX and VIX3M downloads")
     parser.add_argument("--open", action="store_true", help="open in the default browser")
     opts = parser.parse_args()
     try:
-        with Desk(opts.state_root, opts.futu) as server:
+        with Desk(opts.state_root, opts.futu, opts.cboe) as server:
             url = "http://" + server.host + server.prefix + "desk"
             if not opts.open or not webbrowser.open(url):
                 print(url, flush=True)

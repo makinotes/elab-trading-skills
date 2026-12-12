@@ -10,18 +10,31 @@ import secrets
 
 
 DATA = "strategies.json"
+MODELS = "models.json"
 OFFLINE = "desk.html"
 MARK = b"<!doctype html>\n<!-- EdgeLab Strategies v1 -->\n"
 
 
 def _state(journal, fd):
-    prior = journal._read(fd, DATA)
-    if prior is None:
-        return [], None
-    data = json.loads(prior)
-    if data.get("format") != "edgelab-strategies-v1" or not isinstance(data["items"], list):
+    items, prior = [], {}
+    for name, version in ((DATA, "edgelab-strategies-v1"), (MODELS, "edgelab-models-v1")):
+        prior[name] = journal._read(fd, name)
+        if prior[name] is None:
+            continue
+        data = json.loads(prior[name])
+        if not isinstance(data, dict) or data.get("format") != version or not isinstance(data.get("items"), list):
+            raise ValueError
+        for item in data["items"]:
+            if (not isinstance(item, dict) or not isinstance(item.get("spec"), dict)
+                    or not isinstance(item.get("id"), str) or not isinstance(item.get("history"), list)
+                    or not isinstance(item.get("created_at", ""), str)
+                    or ("strategy" in item["spec"]) != (name == MODELS)):
+                raise ValueError
+            items.append(item)
+    if len(set(it["id"] for it in items)) != len(items):
         raise ValueError
-    return data["items"], prior
+    items.sort(key=lambda it: it.get("created_at", ""), reverse=True)
+    return items, prior
 
 
 def render(offline=None):
@@ -50,18 +63,18 @@ def publish(journal, fd):
     return len(items)
 
 
-def request(journal, engine, root, data, futu, reject):
+def request(journal, engine, root, data, futu, reject, *, cboe=False):
     """All market inputs come from the user or the explicitly enabled local provider."""
     if not isinstance(data, dict):
         raise ValueError
     action = data.get("action")
-    allowed = {"list": set(), "save": {"id", "spec"}, "refresh": {"id", "snapshot"}}
+    allowed = {"list": set(), "save": {"id", "spec"}, "refresh": {"id", "snapshot", "feed"}}
     if action not in allowed or set(data) - {"action"} - allowed[action]:
         raise ValueError
     ident = data.get("id")
     if ident is not None and (not isinstance(ident, str) or not re.fullmatch("[a-f0-9]{24}", ident)):
         raise ValueError
-    _, directory = journal._paths(root)
+    folder, directory = journal._paths(root)
     with journal._dir(directory) as fd:
         journal._private(fd)
         fcntl.flock(fd, fcntl.LOCK_EX)
@@ -78,7 +91,8 @@ def request(journal, engine, root, data, futu, reject):
                 if any(r["spec"] == spec for r in items):
                     raise engine.RefreshError("duplicate_strategy")
                 ident = secrets.token_hex(12)
-                items.insert(0, dict(id=ident, spec=spec, history=[]))
+                items.insert(0, dict(id=ident, spec=spec, history=[],
+                                     created_at=datetime.now(timezone.utc).isoformat()))
             else:
                 if dict(current["spec"], name=spec["name"]) != spec:
                     raise engine.RefreshError("save_as_new")
@@ -89,12 +103,25 @@ def request(journal, engine, root, data, futu, reject):
             snapshot = data.get("snapshot")
             if "snapshot" in data and not isinstance(snapshot, dict):
                 raise engine.RefreshError("invalid_snapshot")
-            if snapshot is None and not futu:
+            spec = engine.validate(current["spec"])
+            signal = spec.get("strategy") == "F02"
+            if "feed" in data and (not signal or snapshot is not None or data["feed"] not in ("local", "cboe")):
+                raise engine.RefreshError("invalid_request")
+            if data.get("feed") == "cboe" and not cboe:
+                raise engine.RefreshError("provider_disabled")
+            if snapshot is None and not signal and not futu:
                 raise engine.RefreshError("provider_disabled")
             # Release the view lock during I/O. Re-check the strategy after reacquiring it.
-            spec = current["spec"]
             fcntl.flock(fd, fcntl.LOCK_UN)
-            quote = engine.refresh(spec, snapshot)["quote"]
+            if signal and snapshot is None:
+                import desk_sources
+                pair = desk_sources.pair(data.get("feed", "local"), folder, journal, engine)
+                quote = engine.refresh(spec, feed=pair)["quote"]
+            else:
+                quote = engine.refresh(spec, snapshot)["quote"]
+            if "strategy" in spec and not signal:
+                import desk_sources
+                desk_sources.context(spec, quote, folder, journal, engine)
             reject(quote)
             fcntl.flock(fd, fcntl.LOCK_EX)
             items, old = _state(journal, fd)
@@ -109,13 +136,21 @@ def request(journal, engine, root, data, futu, reject):
                             if k not in ("refreshed_at", "age_seconds", "freshness", "expired", "name")}
                 if comparable(quote) == comparable(last):
                     return dict(items=items, futu=futu, id=ident, unchanged=True)
-                if datetime.fromisoformat(quote["spot_time"]) < datetime.fromisoformat(last["spot_time"]):
+                def timestamps(q):
+                    return [datetime.fromisoformat(t) for t in
+                            [q["spot_time"]] + [leg["stamp"] for leg in q.get("legs", [])]]
+                if any(a < b for a, b in zip(timestamps(quote), timestamps(last))):
                     raise engine.RefreshError("stale_snapshot")
             quote["refreshed_at"] = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
             history.insert(0, quote)
-        encoded = json.dumps({"format": "edgelab-strategies-v1", "items": items},
+        # A rollback can open the unchanged B01 collection without interpreting newer layouts.
+        extra = "strategy" in spec
+        filename = MODELS if extra else DATA
+        version = "edgelab-models-v1" if extra else "edgelab-strategies-v1"
+        subset = [it for it in items if ("strategy" in it["spec"]) == extra]
+        encoded = json.dumps({"format": version, "items": subset},
                              ensure_ascii=False, allow_nan=False).encode()
-        journal._atomic(fd, DATA, encoded, old)
+        journal._atomic(fd, filename, encoded, old[filename])
         response = dict(items=items, futu=futu, id=ident)
         try:
             publish(journal, fd)

@@ -1,14 +1,17 @@
-"""Revalue a fixed B01 pair from one local OpenD response or one supplied snapshot.
+"""Revalue fixed strategy definitions from one local OpenD response or one supplied snapshot.
 
-No order interface, URLs, paths, file writes, or user-provided calculations.
+No order interface, file writes, or user-provided calculations.
 Historical uploads are explicitly labelled. A refresh never rolls a leg.
 """
 from datetime import date, datetime, time, timedelta
+import csv
 import re
+import sys
 import unicodedata
 
 import bull_call as engine
 import bull_call_run
+import desk_history
 
 
 class RefreshError(ValueError):
@@ -83,33 +86,54 @@ def _freshness(day, now):
     return "previous_close" if day == previous else "historical"
 
 
+def _model(key):
+    if key in ("A04", "A05", "A06", "B02", "C06"):
+        import income_refresh
+        return income_refresh
+    if key in ("C11", "C12", "F03"):
+        import horizon_refresh
+        return horizon_refresh
+    raise RefreshError("invalid_spec")
+
+
 def validate(spec):
     """Normalize an untrusted strategy definition without selecting or changing contracts."""
     try:
-        engine.fields(spec, "name symbol expiry strikes budget fees shocks")
+        _require(isinstance(spec, dict), "invalid_spec")
+        key = spec.get("strategy", "B01")
+        if key == "B01":
+            engine.fields(spec, "name symbol expiry strikes budget fees shocks", "strategy")
         name = spec["name"]
         _require(isinstance(name, str) and name.strip() and len(name) <= 80
                  and all(not unicodedata.category(c).startswith("C") for c in name)
                  and not any(c in name for c in "<>"), "invalid_spec")
+        if key == "F02":
+            return desk_history.validate(dict(spec, name=name.strip()))
         symbol = spec["symbol"]
         _require(isinstance(symbol, str) and re.fullmatch("[A-Z]{1,6}", symbol),
                  "invalid_spec")
+        _require(symbol not in {"SPX", "SPXW", "XSP", "NDX", "NDXP", "XND", "VIX", "VIXW",
+                                "RUT", "RUTW", "DJX", "OEX", "XEO"}, "invalid_spec")
         expiry = engine.iso_day(spec["expiry"])
         _require(_trading_day(expiry), "invalid_spec")
         strikes, shocks = spec["strikes"], spec["shocks"]
-        _require(isinstance(strikes, list) and len(strikes) == 2, "invalid_spec")
-        low, high = map(engine.money, strikes)
+        _require(isinstance(strikes, list) and 1 <= len(strikes) <= 4, "invalid_spec")
+        prices = [engine.money(k) / 100 for k in strikes]
         budget = engine.money(spec["budget"])
-        _require(0 < low < high and budget > 0, "invalid_spec")
+        _require(all(prices) and budget > 0, "invalid_spec")
         fees = None if spec["fees"] is None else engine.money(spec["fees"]) / 100
         _require(isinstance(shocks, list) and len(shocks) <= 100
                  and len(set(shocks)) == len(shocks), "invalid_spec")
         for shift in shocks:
             _require(type(shift) in (int, float) and -100 <= shift <= 1000, "invalid_spec")
             engine.money(abs(shift))
-        return dict(name=name.strip(), symbol=symbol, expiry=expiry.isoformat(),
-                    strikes=[low / 100, high / 100], budget=budget / 100,
-                    fees=fees, shocks=list(shocks))
+        clean = dict(spec, name=name.strip(), strikes=prices, budget=budget / 100, fees=fees,
+                     shocks=list(shocks))
+        if key != "B01":
+            return _model(key).validate(clean)
+        _require(len(prices) == 2 and prices[0] < prices[1], "invalid_spec")
+        clean.pop("strategy", None)
+        return clean
     except (ValueError, KeyError, TypeError, ArithmeticError):
         raise RefreshError("invalid_spec") from None
 
@@ -198,9 +222,35 @@ def _calculate(spec, snap, manual, now):
     return {"result": result, "quote": quote}
 
 
-def refresh(spec, snapshot=None):
+def _additional(spec, snapshot, feed):
+    key = spec["strategy"]
+    try:
+        if key == "F02":
+            return desk_history.regime(spec, snapshot, _now(), sys.modules[__name__], feed)
+        import desk_snapshot
+        model = _model(key)
+        book = desk_snapshot.read_book(spec["symbol"], model.legs(spec), snapshot, _now())
+        values = model.evaluate(spec, book)
+        sides = values.pop("sides")
+        legs = [dict(q, side=side) for q, side in zip(book.pop("quotes"), sides)]
+        values["scenarios"] = [dict(shock=shift, spot=engine.rounded(book["spot"]*(1+shift/100), 6),
+                                    pl=pl) for shift, pl in values["scenarios"]]
+        return dict(book, strategy=key, legs=legs, **values)
+    except RefreshError:
+        raise
+    except (ValueError, TypeError, KeyError, ArithmeticError, IndexError, csv.Error) as exc:
+        safe = ("invalid_spec", "missing_iv", "invalid_debit", "no_profit", "invalid_credit",
+                "insufficient_days", "missing_overlap")
+        raise RefreshError(str(exc) if str(exc) in safe else "invalid_snapshot") from None
+
+
+def refresh(spec, snapshot=None, *, feed=None):
     """Only an absent snapshot requests the local provider. Never retry uploads remotely."""
     spec = validate(spec)
+    if feed is not None:
+        _require(spec.get("strategy") == "F02" and snapshot is None)
+    if "strategy" in spec:
+        return {"quote": _additional(spec, snapshot, feed)}
     if snapshot is None:
         now, expiry = _now(), engine.iso_day(spec["expiry"])
         _require(now.date() < expiry or (now.date() == expiry and now.time() < _close(expiry)),

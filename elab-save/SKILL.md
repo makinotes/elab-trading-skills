@@ -2,17 +2,17 @@
 name: elab-save
 description: |
   EdgeLab · 把当前投研/交易决策的关键状态存到本地，下次回来接着用。
-  触发方式：/elab-save、/存档、「记下来」「这个判断留着」「存一下」「打开投研手记」「我的策略」「刷新已固定的价差」
+  触发方式：/elab-save、/存档、「记下来」「这个判断留着」「存一下」「打开投研手记」「我的策略」「刷新已固定的价差」「刷新已保存的策略」
   EdgeLab · Save current research/decision state to disk for cross-session recall.
   Trigger: /elab-save, "save this", "remember this analysis"
 author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.5.2
+version: 0.6.0
 last_updated: 2026-12-12
 visibility: public
-requires: ["scripts/session_store.py", "scripts/journal.py", "scripts/journal.html", "scripts/desk_store.py", "scripts/desk_server.py", "scripts/desk.html", "references/journal.md", "elab-model/scripts/strategy_refresh.py", "references/session-input.md", "_shared/schema.md", "_shared/WHATS_NEW.md", "_shared/SUITE_VERSION"]
+requires: ["scripts/session_store.py", "scripts/journal.py", "scripts/journal.html", "scripts/desk_store.py", "scripts/desk_server.py", "scripts/desk_sources.py", "elab-model/scripts/desk_history.py", "elab-research/scripts/desk_snapshot.py", "scripts/desk.html", "references/journal.md", "elab-model/scripts/strategy_refresh.py", "references/session-input.md", "_shared/schema.md", "_shared/WHATS_NEW.md", "_shared/SUITE_VERSION"]
 outputs: ["~/.elab/sessions/ (存档)", "本机投研手记 index.html、我的策略 desk.html、策略定义与行情记录"]
 ---
 
@@ -44,7 +44,7 @@ outputs: ["~/.elab/sessions/ (存档)", "本机投研手记 index.html、我的�
 
 ## 投研手记与我的策略
 
-先区分查看、刷新行情和新增记录。用户要打开手记、整理旧档、开启或停用自动存档、固定策略、查看或刷新已保存的参数时，按[投研手记](references/journal.md)执行对应操作，不走下方的新增对话流程。只看手记时不给每次查看另存副本。我的策略目前支持 B01。
+先区分查看、刷新行情和新增记录。用户要打开手记、整理旧档、开启或停用自动存档、固定策略、查看或刷新已保存的参数时，按[投研手记](references/journal.md)执行对应操作，不走下方的新增对话流程。只看手记时不给每次查看另存副本。我的策略可固定 A04、A05、A06 单轮、B01、B02、C06、C11、C12、F02 和 F03。只有 B01 支持从关联报告直接带入参数。F02 默认读本地日线。按本次授权分别启用富途或 Cboe，保存参数不会取数。
 
 用户要求保存分析时，连同多次提问、关键约束、讨论与修正整理为一次有来源的增量记录。尽量填写 question、discussion、summary 和 symbols，保留说话者，问题缺失时留空不猜。每次正常保存都会核验并更新本机手记，首次会扫描同一状态根 sessions 内各项目。
 

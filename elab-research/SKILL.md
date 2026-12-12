@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.10.0"
+  version: "0.11.0"
   last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["scripts/call_chain.py（依赖 option_snapshot.py）", "scripts/strategy_context.py（依赖 edgelab_api.py）", "scripts/option_snapshot.py（可选本机富途行情）", "scripts/radar_history.py（本地历史导出）", "_shared/broker-connectors.md（指定券商数据时）"]'
+  requires: '["scripts/desk_snapshot.py（依赖 call_chain.py、option_snapshot.py、elab-model/scripts/strategy_refresh.py）", "scripts/call_chain.py（依赖 option_snapshot.py）", "scripts/strategy_context.py（依赖 edgelab_api.py）", "scripts/option_snapshot.py（可选本机富途行情）", "scripts/radar_history.py（本地历史导出）", "_shared/broker-connectors.md（指定券商数据时）"]'
   outputs: '["中性研报 (可存进 elab-trade 04_待解)"]'
 ---
 
@@ -55,6 +55,8 @@ AI 当编排"大脑"，把研究对象拆成子问题、分派给工具取数算
 为策略核对美股自研数据时，按[工具登记表](references/tool-registry.md)的 `strategy_context.py` 取指定标的和业务日。将已核对快照、来源权限和缺项交回 elab-strategy 进行历史压力测算。缺少逐腿盘口时不推算成交价。
 
 已授权富途且需要按区间查询 B01 时，用 scripts/call_chain.py 分批读标准 Call，见[筛选说明](../elab-model/references/bull-call.md)。不访问交易账户，缺少权限或报价时保留缺项。
+
+[我的策略](../elab-save/references/journal.md)新增八种期权的固定腿刷新使用 scripts/desk_snapshot.py。导入快照只在本机校验。使用已授权的富途 OpenD 时，按到期日核对标准美股合约，再一次读取标的与指定的 1 至 4 条腿。缺腿、错日、深度不足或过期均不换约。F02 的可选 Cboe 公开日线由工作台单独启用。
 
 ## 一、模式（怎么选，别临时拍）
 1. **材料/外部**：使用给定材料或相关公开/已授权数据，按需计算；不要求调用 EdgeLab 自研 API。

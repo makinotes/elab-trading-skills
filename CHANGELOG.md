@@ -2,6 +2,12 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.16.0 我的策略支持十种策略
+
+- elab 0.8.0、elab-strategy 0.6.0 和 elab-save 0.6.0 将固定参数、导入和刷新统一到[本机工作台](elab-save/references/journal.md)。B01 沿用原参数、报告入口和 strategies.json。新增九种的参数和记录保存在同目录 models.json，备份时请保留两份文件。
+- elab-model 0.11.0 增加 A04、A05、A06 单轮、B02、C06 的到期核算，C11、C12 的近月到期估值和 F03 的 ETF Put 保护情景。跨期和组合保护逐项列出情景损益。F02 按用户阈值、确认天数和最近共同收盘日计算 VIX 档位。
+- elab-research 0.11.0 支持新增八种期权的同日手工快照，或通过已授权的本机富途核对指定合约后一次取价。工作台可从本机复权日线补充 HV20。F02 默认读本机日线，另行启用 `--cboe` 后才可点击读取两份公开日线。无账户读取、下单或自动展期。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.15.2 更新提示与自动更新修复
 
 - 修复仓库根目录的自动更新日志被当成本地修改、导致更新中止的问题。其他文件仍受本地改动保护。旧版若已卡住，先看 [一次性恢复方法](README.md#更新)。
