@@ -163,7 +163,7 @@ const $ = id => document.getElementById(id);
 const set = (id, text) => { $(id).textContent = text; };
 const node = (type, text) => { const el=document.createElement(type); el.textContent=text; return el; };
 const service = location.protocol === 'http:' && location.hostname === '127.0.0.1';
-const readonly = '离线阅读。请让 EdgeLab 打开本机工作台，即可保存策略、刷新行情。';
+const readonly = '离线阅读。发送「/elab 打开我的策略工作台」即可导入、保存策略。需要刷新行情时请注明使用本机富途只读行情。';
 const errors = new Map(Object.entries({
   invalid_spec:'请核对名称、行权价和到期日。到期日须为美股交易日。',
   expired:'这组期权已到期。可留作回顾，或编辑到期日另存一份。',

@@ -449,7 +449,7 @@ function pin() {
   const payload = JSON.stringify(spec,null,2);
   $('presetJson').value = payload;
   $('portable').hidden = false;
-  text('pinStatus','请在投研手记的「策略工作台」选择「导入策略文件」，核对后保存并刷新。若未下载，可复制下方参数另存为 .json 文件。');
+  text('pinStatus','请让 /elab 打开本机「我的策略」工作台，点「导入策略文件」，核对后保存。需更新报价时点「刷新行情」。若未下载，可复制下方参数另存为 .json 文件。');
   if (typeof URL.createObjectURL !== 'function') return;
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([payload],{type:'application/json'}));
@@ -460,7 +460,7 @@ function pin() {
 function calculate() {
   $('portable').hidden = true;
   $('presetJson').value = '';
-  text('pinHint', (localDesk(location) ? '在策略工作台确认保存并刷新。' : '离线固定会导出 JSON，需到投研手记的策略工作台导入。')
+  text('pinHint', (localDesk(location) ? '在「我的策略」确认保存，再点「刷新行情」。' : '离线固定会导出 JSON。让 /elab 打开本机「我的策略」工作台后即可导入。')
     + '只带合约、预算、整组费用和涨跌幅，不带报价或账户。');
   const a = active.a[0], b = active.b[0], s = read('spot'), debit = read('debit');
   const fee = read('fee',0), cost = debit*100+fee, target = read('target',s*100);

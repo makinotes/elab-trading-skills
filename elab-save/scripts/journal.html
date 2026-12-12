@@ -57,6 +57,18 @@ const clock=r=>r.stamp.slice(9,11)+':'+r.stamp.slice(11,13)+':'+r.stamp.slice(13
 const labels=Object.assign(Object.create(null),{'elab-strategy':'策略研究','elab-research':'标的研究','elab-trade':'交易记录','elab-model':'情景测算','elab-diagnosis':'决策梳理','elab-options':'期权核对','elab-save':'存档','elab-report':'投研报告','elab-deconstruct':'概念拆解','elab-coach':'交易复盘'});
 const access={public:'公开',member:'会员',private:'私人',unknown:'权限待核'};
 const byId=new Map(all.map(r=>[r.id,r])),children=new Map(),same=new Map();
+// Never infer a state directory from a moved copy or a local server URL.
+async function verifiedRoot(){
+ try{
+  if(location.protocol!=='file:'||location.host||!location.pathname.endsWith('/journal/index.html'))return '';
+  const path=decodeURIComponent(location.pathname.slice(0,-'/journal/index.html'.length));
+  if(!path||/[\x00-\x1f\x7f]/.test(path))return '';
+  const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),n=>n.toString(16).padStart(2,'0')).join('');
+  const key=await hash(path);
+  const id=await hash('<!doctype html>\n<!-- EdgeLab Journal '+key+' ');
+  return id.slice(0,20)===db.library?path:'';
+ }catch(e){return ''}
+}
 function parts(body){
  let pieces=[],buffer=[],head='',fence='';
  function flush(){if(buffer.join('').trim())pieces.push([head,buffer.join('\n').trim()]);buffer=[]}
@@ -154,8 +166,21 @@ function note(r,opened){
  if(r.parent)tools.append(btn('← 前一份判断',()=>go(r.parent)));else if(r.link)tools.append(node('span',r.link,'warn'));
  for(const next of children.get(r.id)||[])tools.append(btn('后续 · '+next.title+' →',()=>go(next.id)));
  const permalink=node('a','定位此条');permalink.href='#'+r.id;tools.append(permalink);
- const openFile=node('button',r.status==='unknown'?'查看文件名':'接续这份记录');openFile.onclick=()=>{hint.hidden=!hint.hidden;read(r.id)};tools.append(openFile);
- const hint=node('p',(db.custom?'新会话请一并提供原状态根路径。':'')+'从项目「'+r.slug+'」恢复「'+r.name+'」，保留当时判断和来源，接着讨论。','meta');if(r.status==='unknown')hint.textContent='早期手记未校验来源与状态。原文件 '+r.name;hint.hidden=true;
+ const legacy=r.status==='unknown';
+ const hint=node('p','','meta');hint.hidden=true;
+ const openFile=btn(legacy?'查看文件名':'复制接续请求',async()=>{
+  read(r.id);
+  if(legacy){hint.textContent='早期手记未校验来源与状态。原文件 '+r.name;hint.hidden=!hint.hidden;return}
+  const path=db.custom?await verifiedRoot():'';
+  const where=db.custom?(path?'使用状态根 '+JSON.stringify(path)+'，':'请先向我核实原自定义状态根，'):'';
+  const request='/elab '+where+'从项目「'+r.slug+'」恢复「'+r.name+'」，核对原档后，保留当时判断和来源，接着讨论。';
+  hint.hidden=false;hint.textContent=request;
+  try{
+   await navigator.clipboard.writeText(request);
+   openFile.textContent='已复制 · 粘贴到对话';
+  }catch(e){openFile.textContent='请手动复制下方请求'}
+ });
+ tools.append(openFile);
  append(block,tools,hint);return append(article,by,append(node('h2'),title),preview,block)
 }
 function metrics(matches,root){
