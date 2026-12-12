@@ -48,6 +48,8 @@
 - **vectorbt**（`pip install vectorbt`）🟡 —— 向量化回测验想法；学习曲线陡，验策略假设时用
 
 ### 自研（EdgeLab 权益内 · 会员 token gated）
+
+只在用户需要近期自研背景时使用 [按需计算的会员入口](../../elab-model/references/strategy-check.md)。`scripts/member_context.py` 复用现有客户端，批量查询一次目录，再并发读取所需且已有的至多三个数据集。只查平值 IV 时指定 `"datasets":["options_radar"]`，仅查 IV Rank 时指定 `"datasets":["fear_card"]`。各指标分列业务日、生成时间和缺项。单次查询限北京时间今天及前三个自然日，缺少最新唯一记录不回退。收盘时段快照与 IV 等指标不能当作具体期权报价。普通策略问答、工作台打开和券商报价都不触发这一查询。
 - **EdgeLab 市场数据 API** 🔵 —— 取恐慌指数 / 期权 / 美港股 / 13F / 拥挤度等**市场数据与指标**（客观数字，无买卖指令、无方向建议）。**唯一数据源 + 唯一对外 API，直接调，不是 MCP**：
   1. 凭证由用户按会员说明放在 `~/.elab/token`（一行 `mk_live_…` key），文件须归当前用户所有、权限 `600`，不能是符号链接。**不要用 Read/cat 查看文件、不要让用户贴 key，也不要把 key 拼进 shell 参数。** 客户端在进程内读取并构造 HTTPS 请求；文件未配置或权限不合适时只报告错误码。
   2. 发现可用数据集：`python3 <本 Skill 目录>/scripts/edgelab_api.py radars` → 返回数据集类型 + 各自最新日期。按实际安装目录定位脚本，路径含空格时正确引用。

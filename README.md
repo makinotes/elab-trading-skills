@@ -20,7 +20,7 @@
 
 当前版本以 [`_shared/SUITE_VERSION`](_shared/SUITE_VERSION) 为准；每版改了什么见 [CHANGELOG](CHANGELOG.md)，可回退版本见 [Tags](https://github.com/makinotes/elab-trading-skills/tags)。
 
-[策略索引](elab-strategy/references/index.md)收录 37 张独立卡和 2 个变体。可以用同一份持仓比较不同情景，也可以换个会话接着核对逐笔成交、撤单余量和自己设定的上限。具体变化见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)。
+[策略索引](elab-strategy/references/index.md)收录 **37 张可离线速查的独立策略卡**和 2 个变体。问“领口策略是什么”就直接解释，给出价格和参数就按所给数字在本地算。只有明确要求新行情或点击行情刷新时才按授权取数。意图不清时只问一次“想先了解策略，还是用最新行情算一遍？”具体变化见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)。
 
 **语言范围**：本页提供中英文介绍；大多数 `SKILL.md` 执行说明和各 Skill 的 README 仍以中文为主。英文提问可以尝试，但英文工作流尚未完成系统行为验收。
 
@@ -41,16 +41,21 @@
 
 在分析后说“把这次问题、追问和结论存档”。以后说“打开投研手记”，回到同一本地页面。按日期翻阅，搜索原问题，查看前一次判断和后续更正。想保留今后每次完整分析，可以说“以后完整分析自动存档”，也能随时关闭。
 
-说“/elab 打开我的策略工作台”，自己填写或导入参数，保存后按需刷新。可以固定十种策略，比较同一组参数前后的结果。原分析页保留当时的快照。期权每次按当时盘口重估开仓，实际持仓盈亏需要另用成交记录核算。
+说“/elab 打开我的策略工作台”，展开“策略速查”看结构和风险，或填写、导入参数后按需刷新。**27 种策略可固定参数并比较前后结果**，包括原有 10 种和新增 17 种同到期试算。原分析页保留当时的快照。期权每次按盘口重估开仓，实际持仓盈亏需要另用成交记录核算。
 
 | 想核对什么 | 可固定的策略 |
 |---|---|
-| 到期盈亏、接股或交股义务 | A04 备兑 Call、A05 现金担保卖 Put、A06 车轮单轮、[B01 牛市看涨价差](elab-model/references/bull-call.md)、B02 牛市认沽价差、C06 铁鹰 |
+| 持股保护与现货替代 | A02 保护性 Put、A04 备兑 Call、A07 领口、A08 指定到期的长期 Call、A09 合成多头 |
+| 单腿、接股与交股 | A01 买 Call、A05 现金担保卖 Put、A06 车轮单轮、A11 单独买 Put、A12 裸卖 Call 风险 |
+| 价差与数量比例 | [B01 牛市看涨价差](elab-model/references/bull-call.md)、B02 牛市认沽价差、B03 熊市认购价差、B04 熊市认沽价差、B05 看涨比例价差风险、B06 看涨反比例价差 |
+| 双向波动与多腿损益 | C01 买入跨式、C02 买入宽跨、C06 铁鹰、C07 看涨蝶式、C08 断翼蝶、C09 看涨鹰式、C10 卖低 Put 买高 Call 的风险逆转 |
 | 近月到期时的义务和远月剩余价值 | C11 看涨日历价差、C12 看涨对角价差 |
 | 组合跌幅与保护效果 | F03 用 ETF Put 保护组合 |
 | VIX 和期限结构对应的档位 | F02 VIX 波动率分档 |
 
-期权可导入快照或按授权读取本机富途 OpenD。F02 默认查本机日线，也可单独启用 Cboe 公开日线。工作台不读取账户、不下单。
+**报价时效**按美东交易时段核对。富途 OpenD 盘中要求标的与全部指定腿都在最近 300 秒内更新，最早与最晚相差最多 120 秒。盘外只用最近有效收盘前 5 分钟至收盘时的报价作参考，仍要求相差最多 120 秒。手工导入期权快照一律标为历史。F02 默认读取本机日线，也可单独启用 Cboe 公开日线。会员雷达和恐慌指数仅在明确要求时另取，只作背景，不填作合约价。
+
+核对**预算**时，A12 和 B05 上涨亏损无上限，A09 和 C10 未核实全额现金担保，这四种均不判定预算通过。工作台不读取账户、不下单。原有 `strategies.json`、`models.json` 沿用原格式，新增 17 种的参数和记录保存在 `additional.json`。
 
 [固定入口、离线阅读与本机刷新](elab-save/references/journal.md) · [保存和恢复](elab-save/README.md)
 
@@ -240,9 +245,13 @@ Give each trading decision a rationale, a record, and a review. These 14 skills 
 
 The skills run inside your existing agent using `SKILL.md` instructions, scripts, and shared record formats. Available behavior depends on the host, installed tools, dependencies, and data permissions. You make the trading decisions; broker connections are read-only.
 
-The [strategy index](elab-strategy/references/index.md) covers 37 standalone cards and two variants. Compare scenarios on the same position or resume a saved project to check fills, cancellations, pending orders and personal limits. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
+The [strategy index](elab-strategy/references/index.md) includes **37 standalone cards for offline lookup** and two variants. Ask about a strategy to get an explanation, or supply prices and parameters for a local calculation. The agent fetches quotes only on an explicit request or when you click refresh. If your intent is unclear, it asks once, “Would you like an explanation first, or a calculation using the latest quotes?” See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
 
-The [local strategy desk](elab-save/references/journal.md) saves ten strategy types. Refresh a fixed set of options with your own snapshot or authorized Futu OpenD quotes. For VIX bands, use local daily closes or explicitly enable on-demand Cboe downloads. The desk does not read accounts or place orders.
+The [local strategy desk](elab-save/references/journal.md) lets you **save and refresh 27 strategy types**. The original ten keep their existing `strategies.json` and `models.json` formats. The 17 new single-expiry structures use `additional.json`. These include protective puts, collars, ratio spreads, straddles and butterflies. The desk reprices a hypothetical entry. Use your fills to measure actual position returns.
+
+For authorized Futu OpenD reads during regular US hours, the underlying and all selected legs must have updated within the past 300 seconds and within 120 seconds of each other. Outside those hours, only the last five minutes through the most recent session close qualify for reference, with the same 120-second limit. Imported quotes are always historical. VIX bands use local daily closes or explicitly enabled, on-demand Cboe downloads. Member data is optional market context, retrieved separately on request. It cannot supply contract prices.
+
+The desk never marks A12 or B05 as within budget because upside losses are unlimited. A09 and C10 also receive no budget approval because cash coverage for the short put is unverified. The desk does not read accounts or place orders.
 
 The source is public and noncommercial use is free. One optional mode in `elab-research` reads EdgeLab's own data (a fear index and crowding radar) and needs a member token. Without a token, public data paths may be available depending on installed tools and source availability.
 

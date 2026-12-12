@@ -41,7 +41,7 @@ class StrategyRefresh(unittest.TestCase):
         quote = value["quote"]
         self.assertEqual(quote["provider"], "manual")
         self.assertEqual(quote["mode"], "reference")
-        self.assertEqual(quote["freshness"], "previous_close")
+        self.assertEqual(quote["freshness"], "historical")
         self.assertIsNone(quote["fees"])
         self.assertFalse(quote["expired"])
         self.assertEqual(quote["skew_seconds"], 2)
@@ -64,7 +64,7 @@ class StrategyRefresh(unittest.TestCase):
         self.at("2025-01-03T16:02:00")
         quote = sr.refresh(self.spec)["quote"]
         self.assertEqual(quote["provider"], "futu")
-        self.assertEqual(quote["freshness"], "same_day")
+        self.assertEqual(quote["freshness"], "previous_close")
         self.fetch.assert_called_once_with("XYZ", {"expiry_start": "2025-01-17",
                                                    "expiry_end": "2025-01-17"})
 
@@ -124,6 +124,30 @@ class StrategyRefresh(unittest.TestCase):
         with self.assertRaisesRegex(sr.RefreshError, "^stale_snapshot$"):
             sr.refresh(self.spec)
         self.assertEqual(sr.refresh(self.spec, self.snap)["quote"]["freshness"], "historical")
+
+    def test_same_day_is_not_enough_and_upload_never_claims_intraday_freshness(self):
+        self.at("2025-01-03T15:00:00")
+        book = self.fetch.return_value
+        book["spot_time"] = "2025-01-03T10:00:00-05:00"
+        for leg in book["quotes"]:
+            leg["stamp"] = book["spot_time"]
+        with self.assertRaisesRegex(sr.RefreshError, "^stale_snapshot$"):
+            sr.refresh(self.spec)
+        old = sr.refresh(self.spec, book)["quote"]
+        self.assertEqual((old["provider"], old["freshness"], old["age_seconds"]),
+                         ("manual", "historical", 18000))
+        book["spot_time"] = "2025-01-03T14:59:59-05:00"
+        book["quotes"][0]["stamp"] = book["spot_time"]
+        with self.assertRaisesRegex(sr.RefreshError, "^stale_snapshot$"):
+            sr.refresh(self.spec)
+        book["quotes"][1]["stamp"] = "2025-01-03T14:57:58-05:00"
+        with self.assertRaisesRegex(sr.RefreshError, "^asynchronous_snapshot$"):
+            sr.refresh(self.spec)
+        book["quotes"][1]["stamp"] = "2025-01-03T19:57:59.5Z"
+        q = sr.refresh(self.spec)["quote"]
+        self.assertEqual((q["freshness"], q["skew_seconds"], q["age_seconds"]),
+                         ("same_day", 119.5, 120.5))
+        self.assertEqual(sr.refresh(self.spec, book)["quote"]["freshness"], "historical")
 
     def test_expired_live_contract_blocked_but_historical_upload_is_explicit(self):
         self.at("2025-01-17T16:00:00")

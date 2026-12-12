@@ -11,13 +11,25 @@ import secrets
 
 DATA = "strategies.json"
 MODELS = "models.json"
+ADDITIONAL = "additional.json"
+FORMATS = {DATA: "edgelab-strategies-v1", MODELS: "edgelab-models-v1",
+           ADDITIONAL: "edgelab-additional-v1"}
+LEGACY_MODELS = frozenset("A04 A05 A06 B02 C06 C11 C12 F02 F03".split())
 OFFLINE = "desk.html"
+
+
+def _target(spec):
+    if "strategy" not in spec:
+        return DATA
+    return MODELS if spec["strategy"] in LEGACY_MODELS else ADDITIONAL
+
+
 MARK = b"<!doctype html>\n<!-- EdgeLab Strategies v1 -->\n"
 
 
 def _state(journal, fd):
     items, prior = [], {}
-    for name, version in ((DATA, "edgelab-strategies-v1"), (MODELS, "edgelab-models-v1")):
+    for name, version in FORMATS.items():
         prior[name] = journal._read(fd, name)
         if prior[name] is None:
             continue
@@ -28,7 +40,7 @@ def _state(journal, fd):
             if (not isinstance(item, dict) or not isinstance(item.get("spec"), dict)
                     or not isinstance(item.get("id"), str) or not isinstance(item.get("history"), list)
                     or not isinstance(item.get("created_at", ""), str)
-                    or ("strategy" in item["spec"]) != (name == MODELS)):
+                    or _target(item["spec"]) != name):
                 raise ValueError
             items.append(item)
     if len(set(it["id"] for it in items)) != len(items):
@@ -39,6 +51,16 @@ def _state(journal, fd):
 
 def render(offline=None):
     html = Path(__file__).with_name("desk.html").read_text(encoding="utf-8")
+    index = Path(__file__).resolve().parents[2] / "elab-strategy/references/quick.json"
+    try:
+        cards = json.loads(index.read_text(encoding="utf-8"))
+        if not isinstance(cards, dict):
+            raise ValueError
+        entries = json.dumps(cards, ensure_ascii=True, allow_nan=False)
+    except (OSError, ValueError):
+        entries = "{}"
+    entries = entries.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+    html = html.replace("@@CONCEPTS@@", entries)
     code = html.split("<script>", 1)[1].split("</script>", 1)[0]
     sha = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
     if html.count("@@SCRIPT_HASH@@") != 1:
@@ -143,11 +165,10 @@ def request(journal, engine, root, data, futu, reject, *, cboe=False):
                     raise engine.RefreshError("stale_snapshot")
             quote["refreshed_at"] = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
             history.insert(0, quote)
-        # A rollback can open the unchanged B01 collection without interpreting newer layouts.
-        extra = "strategy" in spec
-        filename = MODELS if extra else DATA
-        version = "edgelab-models-v1" if extra else "edgelab-strategies-v1"
-        subset = [it for it in items if ("strategy" in it["spec"]) == extra]
+        # Old readers only see models they understand, even after a rollback.
+        filename = _target(spec)
+        version = FORMATS[filename]
+        subset = [it for it in items if _target(it["spec"]) == filename]
         encoded = json.dumps({"format": version, "items": subset},
                              ensure_ascii=False, allow_nan=False).encode()
         journal._atomic(fd, filename, encoded, old[filename])

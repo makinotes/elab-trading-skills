@@ -2,6 +2,12 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.17.0 按需取数与策略速查
+
+- elab 0.9.0、elab-strategy 0.7.0、elab-options 0.1.7 对策略问题先区分原理、给定参数和行情需求。概念默认简答，沿用同一问题的选择。
+- elab-model 0.12.0、elab-research 0.12.0 增加[按需计算](elab-model/references/strategy-check.md)、分腿数量与深度校验、富途盘中与收盘时效检查，以及独立的会员背景查询。
+- elab-save 0.7.0 在[本机工作台](elab-save/references/journal.md)增加 37 个离线概念和 17 种同到期结构。原有两份记录文件不迁移，新结构单独保存在 additional.json，降级后旧版本看不到这部分记录。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.16.0 我的策略支持十种策略
 
 - elab 0.8.0、elab-strategy 0.6.0 和 elab-save 0.6.0 将固定参数、导入和刷新统一到[本机工作台](elab-save/references/journal.md)。B01 沿用原参数、报告入口和 strategies.json。新增九种的参数和记录保存在同目录 models.json，备份时请保留两份文件。

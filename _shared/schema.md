@@ -16,7 +16,7 @@
 | 路径 | 谁写 | 谁读 | 内容 |
 |---|---|---|---|
 | `~/.elab/sessions/<slug>/<时间戳>-<标题slug>.md` | elab-save | elab-restore / elab-report | 投研状态存档（跨会话记忆） |
-| 本机 `index.html`、`desk.html` 和 `reports/` | elab-save / elab-model | 本人 | [投研手记和我的策略](../elab-save/references/journal.md)。index.html、desk.html 是可重建的本地视图，原子更新，不代替不可改原档。策略参数与刷新记录保存在同目录。B01 使用 strategies.json，其他九种使用 models.json。备份时保留两份。 |
+| 本机 `index.html`、`desk.html` 和 `reports/` | elab-save / elab-model | 本人 | [投研手记和我的策略](../elab-save/references/journal.md)。index.html、desk.html 是可重建的本地视图，原子更新，不代替不可改原档。策略参数与刷新记录保存在同目录。B01 使用 strategies.json，原有九种使用 models.json，新增 17 种使用 additional.json。备份时保留三份。 |
 | `~/.elab/sessions/<slug>/report-<date>[-后缀].md` | elab-report | 用户 / 经权限检查的分享版 | 合并存档生成的复盘报告（`<date>` = `date +%Y%m%d`），重名加时间或递增后缀；分享版另加 `public` 标记。**是产物不是存档**：elab-restore / elab-report 读存档时一律排除 `report-*.md` |
 | `~/.elab/trades/<标的>/` | elab-trade Mode A | elab-trade | 交易决策四层结构（01_事实/02_规律/03_定格/04_待解） |
 | `~/.elab/coach/` | elab-coach（`参考打法.md` 由用户或课程放入，只读输入） | elab-coach | 交易能力画像、处方、跟练记录、复测、分享版与用户自选词汇（维度与等级见 `_shared/trading-ability.md`，文件格式见 `elab-coach/references/records.md`） |
@@ -113,13 +113,15 @@ sources:
 
 ### 取数顺序（所有 Skill 与跨 Skill 调用都适用 · 硬规则）
 
+先判断需求。原理、风险简答、给定数字试算以及查看旧记录不启动取数，也不探测连接。策略意图不清只问一次「想先了解策略，还是用最新行情算一遍？」有明确选择就直接沿用。历史研究限于所需日期和来源。仅查自研背景时直接走指定会员源，不探测券商。以下顺序只在确需新数据时适用，不要求逐个试遍数据源。
+
 任何 Skill 需要行情、期权链、IV、财报日、账户或会员数据时，不论是用户直接问还是被另一个 Skill 调用，都按同一个顺序取数：
 
 1. **券商 provider**：按 `_shared/broker-connectors.md §二` 选（本轮指定 → 已保存且可用的默认 → 唯一可用连接 → 多个时请用户选）。用户设了默认券商，就先用它，不因为公开源更顺手而跳过。
 2. **会员数据**：问题需要 EdgeLab 自研数据（恐慌、拥挤度、期权异动等）时，按 tool-registry「自研」条目调用；没有 token 时说明缺什么。
 3. **公开源**：以上都不可用且任务允许时，才用 tool-registry 登记的公开栈（如 yfinance、stooq、Cboe 历史 CSV），并告诉用户「券商源不可用，现在用的是哪个公开源」。用户说「只用某家」时不降级。
 
-同时：不用网页抓取或手读页面代替登记的数据源；拿到的数据先存成本地文件，再交给脚本计算，能用脚本算的不手算；交接给下游 Skill 时带上 provider、截至时间和缺口。拿不到就报缺，不估、不编。
+同时：不用网页抓取或手读页面代替登记的数据源；独立步骤间交接以本地文件为准，单次只读查询与计算可在内存中交接并保留来源和时点，不额外持久化，能用脚本算的不手算；交接给下游 Skill 时带上 provider、截至时间和缺口。拿不到就报缺，不估、不编。
 
 
 ## 六、数据与分享边界（SSOT）

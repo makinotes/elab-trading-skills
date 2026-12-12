@@ -150,19 +150,9 @@ def _fetch(symbol, legs):
     return json.loads(run.stdout)
 
 
-def _timestamp(value, engine):
-    # Python 3.9 otherwise normalizes offsets like -04:60 and rejects 1-2 or
-    # 4-5 fractional digits. Keep the same ISO precision across runtimes.
-    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?"
-                         r"(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value, re.ASCII)
-    if not match:
-        raise ValueError
-    base, fraction, zone = match.groups()
-    return engine.when(base + "." + (fraction or "").ljust(6, "0") + zone)
-
-
 def _book(symbol, legs, snap, now, manual):
     import strategy_refresh as sr
+    import quote_clock
 
     check, engine = sr._require, sr.engine
     engine.fields(snap, "symbol currency source access spot spot_time quotes", "excluded_contracts")
@@ -174,11 +164,10 @@ def _book(symbol, legs, snap, now, manual):
     skipped = snap.get("excluded_contracts", 0)
     check(type(skipped) is int and skipped >= 0)
     check(engine.money(snap["spot"]) > 0)
-    spot_time = _timestamp(snap["spot_time"], engine)
+    spot_time = quote_clock.timestamp(snap["spot_time"])
     day = spot_time.date()
-    check(spot_time <= now and sr._trading_day(day) and all(day.isoformat() <= exp for _, exp, _ in legs))
-    freshness = sr._freshness(day, now)
-    check(manual or freshness != "historical", "stale_snapshot")
+    check(all(day.isoformat() <= exp for _, exp, _ in legs))
+    sr._timing(spot_time, [], now, manual)
 
     rows = {}
     check(isinstance(snap["quotes"], list) and len(snap["quotes"]) <= 30000)
@@ -198,12 +187,12 @@ def _book(symbol, legs, snap, now, manual):
         check(key not in rows, "duplicate_contract")
         rows[key] = row
 
-    quotes, times = [], [spot_time]
+    quotes, times = [], []
     for key in legs:
         check(key in rows, "missing_quote")
         row = rows[key]
         check(row["stamp"] is not None, "missing_quote")
-        ts = _timestamp(row["stamp"], engine)
+        ts = quote_clock.timestamp(row["stamp"])
         status = engine.screen_row(dict(row, stamp=ts.isoformat()), day.isoformat(), now)
         if isinstance(status, str):
             raise sr.RefreshError({"otherday": "stale_snapshot", "cross": "crossed_market",
@@ -214,11 +203,10 @@ def _book(symbol, legs, snap, now, manual):
         quotes.append(dict(kind=kind, expiry=expiry, strike=strike, bid=row["bid"], ask=row["ask"],
                            bid_size=row["bid_size"], ask_size=row["ask_size"],
                            stamp=ts.isoformat(), iv=row.get("iv")))
-    oldest, newest = min(times).timestamp(), max(times).timestamp()
+    timing = sr._timing(spot_time, times, now, manual)
     return dict(spot=snap["spot"], spot_time=spot_time.isoformat(), as_of=day.isoformat(),
                 provider="manual" if manual else "futu", source=source, access=access,
-                age_seconds=round(now.timestamp() - oldest, 3), skew_seconds=round(newest - oldest, 3),
-                freshness=freshness, expired=_expired(legs, now), quotes=quotes)
+                expired=_expired(legs, now), quotes=quotes, **timing)
 
 
 def read_book(symbol, legs, snapshot, now):

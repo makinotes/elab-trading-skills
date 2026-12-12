@@ -13,27 +13,52 @@ TYPES = {"trading_close": ("trading_news", "us"), "options_radar": ("options", "
 BUSINESS_ZONE = timezone(timedelta(hours=8))
 
 
+def valid_symbol(value):
+    return isinstance(value, str) and re.fullmatch(r"[A-Z][A-Z0-9.-]{0,20}", value) is not None
+
+
 def scalar(value, low=0, high=math.inf):
     if type(value) in (int, float) and math.isfinite(value) and low <= value <= high:
         return value
     return None
 
 
+def ticker(rows, symbol):
+    row = rows.get(symbol) or {}
+    if row.get("symbol", symbol) != symbol:
+        raise ValueError
+    return row
+
+
+def generation_time(value):
+    # ISO offsets with invalid minutes can be silently normalized by fromisoformat.
+    # Normalize fractional seconds for Python versions before 3.11.
+    match = re.fullmatch(r"(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?"
+                         r"(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value, re.ASCII)
+    if not match:
+        raise ValueError
+    minute, second, fraction, zone = match.groups()
+    return datetime.fromisoformat(minute + ":" + (second or "00") + "." +
+                                  (fraction or "").ljust(6, "0") + zone.replace("Z", "+00:00"))
+
+
 def fields(name, body, symbol, day):
     if name == "trading_close":
         if body["session"] != "close":
             raise ValueError
-        row = body["prices"].get(symbol) or {}
+        row = ticker(body["prices"], symbol)
         price = scalar(row.get("price")) or None
         prev = scalar(row.get("prev_close")) or None
         return dict(price_usd=price, prev_close_usd=prev,
                     change_fraction=price/prev-1 if price and prev else None)
     if name == "options_radar":
-        quote = body["yf_chains"].get(symbol) or {}
+        quote = ticker(body["yf_chains"], symbol)
         macro = body.get("macro_anchor") or {}
         vday = macro.get("vix_as_of")
-        if vday is not None and date.fromisoformat(vday) > day:
-            raise ValueError
+        if vday is not None:
+            observed = date.fromisoformat(vday)
+            if observed.isoformat() != vday or observed > day:
+                raise ValueError
         return dict(atm_iv_decimal=scalar(quote.get("atm_iv")) or None,
                     vix_as_of=vday, vix_points=scalar(macro.get("vix_price")) if vday else None)
     hits = [r for r in body["tickers_us"] if r.get("symbol") == symbol]
@@ -48,14 +73,14 @@ def fields(name, body, symbol, day):
 
 def project(data, name, symbol, day):
     rows = data["entries"]
-    if len(rows) != 1 or data["count"] != 1:
+    if not isinstance(rows, list) or len(rows) != 1 or type(data["count"]) is not int or data["count"] != 1:
         raise ValueError
     entry = rows[0]
     if (entry["radar_id"] != name or entry["date"] != day.isoformat()
             or entry["as_of_date"] != day.isoformat() or entry["status"] != "ok"
             or (entry["kind"], entry["market"]) != TYPES[name]):
         raise ValueError
-    stamp = datetime.fromisoformat(entry["generated_at"].replace("Z", "+00:00"))
+    stamp = generation_time(entry["generated_at"])
     if stamp.utcoffset() is None or stamp.astimezone(BUSINESS_ZONE).date() > day:
         raise ValueError
     values = fields(name, entry["payload"], symbol, day)
@@ -64,7 +89,7 @@ def project(data, name, symbol, day):
 
 
 def snapshot(symbol, day, fetch=api.fetch):
-    if not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,20}", symbol):
+    if not valid_symbol(symbol):
         raise ValueError
     available = {r["id"] for r in fetch("radars")["data"]["radars"]}
     result, errors = {}, {}

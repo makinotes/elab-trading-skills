@@ -33,6 +33,11 @@ button:not(:disabled):hover,a:hover,summary:hover{text-decoration:underline;text
 .solid,.outline{padding:8px 15px;border-radius:5px;font-weight:500;border:1px solid var(--green)}
 .solid{background:var(--green);color:white}
 .solid:not(:disabled):hover{background:#0c493b;text-decoration:none}
+#learn{border-block:1px solid var(--line);margin-bottom:26px;padding:13px 0}
+#learn summary{font-size:15px;font-weight:600}
+#learn select{margin:14px 0 8px;max-width:100%;width:350px}
+#learn p{max-width:48em;line-height:1.8;margin:4px 0}
+#meaning{font-size:17px;font-family:var(--serif)}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px}
 aside,article{border-top:1px solid var(--line);min-width:0;padding-top:14px}
 aside .bar{font-size:14px}
@@ -117,8 +122,14 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding-top:16px}
 <body>
 <main>
 <header><span class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 2H3v20h18M3 12h12M8 7h11M8 17h8"/></svg>EdgeLab</span><a href="index.html">← 投研手记</a></header>
-<div class="intro"><h1>我的策略</h1><p class="note">10 种策略　/　固定参数，按需刷新，对照历次记录</p></div>
+<div class="intro"><h1>我的策略</h1><p class="note">27 种策略可固定参数　/　按需刷新，对照历次记录</p></div>
 <noscript>请在支持 JavaScript 的浏览器中打开本机工作台。</noscript>
+<details id="learn" hidden>
+<summary id="learnTitle">策略速查</summary>
+<select id="lesson" aria-label="选择要了解的策略"></select>
+<div aria-live="polite"><p id="meaning"></p><p id="caution" class="note"></p></div>
+<button type="button" id="prepare" hidden>填写这项策略的参数 →</button>
+</details>
 <div class="layout">
 <aside>
 <div class="bar"><strong id="count">已保存</strong><button id="create" type="button" disabled>＋ 新建</button></div>
@@ -142,6 +153,9 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding-top:16px}
 <option value="B01">B01　牛市看涨价差</option>
 <optgroup label="持股与收取权利金"><option value="A04">A04　备兑看涨</option><option value="A05">A05　现金担保看跌</option><option value="A06">A06　车轮策略</option></optgroup>
 <optgroup label="同到期价差"><option value="B02">B02　牛市看跌价差</option><option value="C06">C06　铁鹰</option></optgroup>
+<optgroup label="单腿与持股保护"><option value="A01">A01　买入看涨</option><option value="A02">A02　保护性 Put</option><option value="A07">A07　领口</option><option value="A08">A08　LEAPS 替代现货</option><option value="A09">A09　合成现货</option><option value="A11">A11　单独买 Put</option><option value="A12">A12　裸卖 Call</option></optgroup>
+<optgroup label="方向价差与比例"><option value="B03">B03　熊市认购价差</option><option value="B04">B04　熊市认沽价差</option><option value="B05">B05　比例价差</option><option value="B06">B06　反比例价差</option></optgroup>
+<optgroup label="组合与波动"><option value="C01">C01　买入跨式</option><option value="C02">C02　买入宽跨</option><option value="C07">C07　蝶式</option><option value="C08">C08　断翼蝶</option><option value="C09">C09　鹰式</option><option value="C10">C10　风险逆转</option></optgroup>
 <optgroup label="跨期价差"><option value="C11">C11　看涨日历价差</option><option value="C12">C12　看涨对角价差</option></optgroup>
 <optgroup label="组合与波动率"><option value="F02">F02　VIX 波动率分档</option><option value="F03">F03　尾部保护</option></optgroup></select></label>
 <label class="wide">名称<input id="label" required maxlength="80" placeholder="给这组参数起个名字"></label>
@@ -202,8 +216,9 @@ footer{border-top:1px solid var(--line);margin-top:34px;padding-top:16px}
 </div>
 </article>
 </div>
-<footer>本机保存，点击后才查询行情。工作台不执行交易，也不自动更换到期日。期权按标准美股或 ETF 合约、每腿一张、美元计价。估算未核对你的持仓、交割能力和保证金。</footer>
+<footer>本机保存，点击后才查询行情。工作台不执行交易，也不自动更换到期日。期权按标准美股或 ETF 合约、每组按各腿所列张数、美元计价。估算未核对你的持仓、交割能力和保证金。</footer>
 </main>
+<script type="application/json" id="concepts">@@CONCEPTS@@</script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -214,12 +229,13 @@ const readonly = '离线阅读。发送「/elab 打开我的策略工作台」�
 const errors = new Map(Object.entries({
   invalid_spec:'请核对参数。仅支持标准美股或 ETF 期权，到期日须为交易日，跨期情景 IV 须大于零。',
   expired:'这组期权已到期。可留作回顾，或编辑到期日另存一份。',
-  stale_snapshot:'报价跨日、早于上次记录或已过时，请核对时间。',
+  stale_snapshot:'报价跨日、倒退或已过时。富途盘中用最近 5 分钟，盘外只取收盘前 5 分钟至收盘的报价。',
+  asynchronous_snapshot:'标的与各腿报价相差超过 2 分钟，请稍后刷新。',
   invalid_snapshot:'请使用单个标准行情快照，并检查日期、时区和字段。',
   instrument_mismatch:'快照的标的、币种或合约规格与所选策略不符。',
   missing_quote:'缺少其中一条腿的有效双边报价。',
   crossed_market:'买价高于卖价，未采用这次报价。',
-  insufficient_depth:'挂单量不足一张或未知。',
+  insufficient_depth:'挂单量不足本组所需张数或未知。',
   duplicate_contract:'快照里有重复合约，请核对。',
   invalid_debit:'净支出不符合该结构，请核对方向、报价、价宽和费用。',
   invalid_credit:'组合净收不为正或超出结构允许范围，请核对盘口。',
@@ -261,6 +277,7 @@ function exact(obj, fields, optional=[]){
 function cents(n){
   return Number.isFinite(n) && n>=0 && n<=1000000 && Math.round(n*100)/100===n;
 }
+const cards=JSON.parse($('concepts').textContent);
 const descriptions={
   B01:'买低卖高，两腿 Call 同日到期。按整组支出核对预算。',
   A04:'按持有 100 股、卖出一张 Call 计算。分别查看持股成本和当前股价对应的风险。',
@@ -281,9 +298,16 @@ const strikes=['low','high','third','fourth'];
 const bands=['vix_max','ratio_max','vix_min','ratio_min','confirm_days'];
 const extra=['phase','basis','far_expiry','rate','yield_pct','iv_shift','portfolio','beta'];
 function layout(id,phase){
-  const covered=id==='A04'||(id==='A06'&&phase==='call');
+  const covered=['A02','A04','A07'].includes(id)||(id==='A06'&&phase==='call');
   if(id==='F02')return {fields:bands,legs:[]};
   const list={B01:['买 Call','卖 Call'],A04:['卖 Call'],A05:['卖 Put'],A06:[covered?'卖 Call':'卖 Put'],
+    A01:['买 Call'],A02:['买 Put'],A07:['买 Put','卖 Call'],A08:['买 Call'],
+    A09:['买 Call','同价卖 Put'],A11:['买 Put'],A12:['卖 Call'],
+    B03:['卖 Call','买 Call'],B04:['卖 Put','买 Put'],
+    B05:['买 1 张 Call','卖 2 张 Call'],B06:['卖 1 张 Call','买 2 张 Call'],
+    C01:['买 Call','同价买 Put'],C02:['买 Put','买 Call'],
+    C07:['买 1 张 Call','卖 2 张 Call','买 1 张 Call'],C08:['买 1 张 Call','卖 2 张 Call','买 1 张 Call'],
+    C09:['买 Call','卖 Call','卖 Call','买 Call'],C10:['卖 Put','买 Call'],
     B02:['买 Put','卖 Put'],C06:['买 Put','卖 Put','卖 Call','买 Call'],
     C11:['近远月同一'],C12:['卖近月 Call','买远月 Call'],F03:['买 Put']};
   const fields=[...(id==='A06'?['phase']:[]),...(covered?['basis']:[]),
@@ -298,7 +322,7 @@ function formFields(){
     el.disabled=!show.has(el.id);
     el.closest('label').hidden=el.disabled;
   }
-  set('guide',descriptions[id]);
+  set('guide',descriptions[id]||(cards[id]?cards[id].structure+cards[id].risk:'请按指定腿填写。'));
   set('tickerText',id==='F03'?'保护用 ETF 代码':'标的代码');
   set('dateText',term(id)?'近月到期日（美东）':'固定到期日（美东）');
   set('budgetText',spending(id)?'本期支出预算':'单笔最大亏损预算');
@@ -330,10 +354,16 @@ function validate(s){
     if(!validDate(s.far_expiry)||s.far_expiry<=s.expiry)return '远月应晚于近月，且为美股交易日。';
     if((id==='C11')!==(s.strikes[0]===s.strikes[1]))return '日历价差要求行权价相同，对角价差要求不同。';
     if(![s.rate,s.yield_pct,s.iv_shift].every(numeric)||Math.abs(s.rate)>100||s.yield_pct<0||s.yield_pct>100||Math.abs(s.iv_shift)>1000)return '请检查利率、股息率和 IV 位移。';
+  }else if(id==='A09'||id==='C01'){
+    if(s.strikes[0]!==s.strikes[1])return '两腿须使用相同行权价。';
   }else if(s.strikes.some((v,i)=>i&&s.strikes[i-1]>=v))return '行权价须从低到高填写，且不能重复。';
   if(id==='A06'&&!['call','put'].includes(s.phase))return '请选择车轮当前阶段。';
   if(fields.includes('basis')&&!cents(s.basis))return '请核对持股成本。';
   if(!cents(s.budget)||s.budget<=0||!(s.fees===null||cents(s.fees)))return '预算须为正，费用不能为负，金额最多两位小数。';
+  if(id==='C07'||id==='C08'){
+    const [a,b,c]=s.strikes.map(n=>Math.round(n*100));
+    if((a+c===2*b)!==(id==='C07'))return '普通蝶式要求等宽，断翼蝶式要求两侧宽度不同。';
+  }
   if(!Array.isArray(s.shocks)||s.shocks.length>100||new Set(s.shocks).size!==s.shocks.length||
      !s.shocks.every(v=>typeof v==='number' && v>=-100 && v<=1000 && cents(Math.abs(v))))
     return '涨跌幅用逗号分隔，每项在 −100 到 1000 之间，最多两位小数，最多 100 个不同的值。';
@@ -488,11 +518,19 @@ function prices(it,baseline=1){
   set('manualHelp',signal?'导入按交易日升序的 JSON。每行依次为日期、VIX 和 VIX3M 收盘。示例 {"source":"manual","access":"private","rows":[["2025-01-02",18,20]]}。':
     '选择一份脱敏 JSON，包含参考价和各腿双边报价、挂单量、时区及更新时间。跨期需提供远月 IV。文件只交给本机服务。');
   if(!q){set('empty',service?'尚无记录。请刷新或使用本地快照。':'这份策略尚无试算记录。');return}
-  const old=q.as_of<easternDate()||q.freshness==='historical'||expired();
-  const status=expired()?'已到期 · 历史记录':old?'历史快照':signal?'当日收盘':'当日快照';
+  const recent=!signal && q.provider==='futu' && q.freshness==='same_day' && numeric(q.skew_seconds)
+    && q.skew_seconds<=120 && [q.spot_time,...q.legs.map(l=>l.stamp)].every(t=>{
+      const age=Date.now()-Date.parse(t);return age>=0 && age<=300000;
+    });
+  const old=expired()||(signal?q.as_of<easternDate()||q.freshness==='historical':!recent);
+  const status=expired()?'已到期 · 历史记录':signal?(old?'历史收盘':'当日收盘'):
+    q.provider==='futu'&&numeric(q.skew_seconds)&&q.freshness==='previous_close'?'收盘参考':old?'历史快照':'取数时的盘中快照';
   set('asof',status+'　'+q.as_of+'（美东）　·　'+origin(q)+(signal?'':'　·　标的更新于 '+stamp(q.spot_time)));
+  if(!signal && numeric(q.skew_seconds))$('asof').textContent+='　·　最大时差 '+fmt(q.skew_seconds)+' 秒';
   const within=q.within_budget;
   const risk=signal?'已确认'+q.metrics[0][1]+'　·　当日规则对应'+q.metrics[4][1]+'　·　已持续 '+q.metrics[5][1]+' 个交易日。':
+    ['A12','B05'].includes(id)?'上涨损失无上限，仅核对风险。':
+    ['A09','C10'].includes(id)?(within===false?'超出预算。':'')+'卖 Put 的交割资金未核实，不能确认预算通过。':
     id==='B01'?(within?'预算剩余 '+money(q.left):'超出预算 '+money(-q.left))+'。'+(s.fees===null?'费用未知，需核对扣费后金额。':'')+'按完整持有到期试算。':
     (spending(id)?'本期支出':'理论最大损失')+(within===false?'超出预算。':within===true?'在预算内。':'未计费用，预算待核。')+
     (spending(id)?'预算只约束支出，无法限定整仓损失。':'提前指派可能另需资金。');
@@ -529,7 +567,7 @@ function prices(it,baseline=1){
   $('legsBlock').hidden=!q.legs?.length;
   $('legs').replaceChildren();
   for(const leg of q.legs||[]){
-    row('legs',[(leg.side==='buy'?'买 ':'卖 ')+(leg.expiry?leg.expiry+' ':'')+leg.strike+(leg.kind==='put'?' P':' C'),money(leg.bid)+' × '+leg.bid_size,
+    row('legs',[(leg.side==='buy'?'买 ':'卖 ')+(leg.expiry?leg.expiry+' ':'')+leg.strike+(leg.kind==='put'?' P':' C')+(leg.quantity?' × '+leg.quantity:''),money(leg.bid)+' × '+leg.bid_size,
       money(leg.ask)+' × '+leg.ask_size,numeric(leg.iv)?fmt(leg.iv*100)+'%':'—',stamp(leg.stamp)]);
   }
   set('timing',numeric(q.skew_seconds)?'标的与各腿更新时间最多相差 '+q.skew_seconds+' 秒。各腿不一定能同时成交。':'未提供更新时间差。');
@@ -592,6 +630,7 @@ function edit(s=null,existing=false){
   $('cancel').hidden=!items.length;
   $('retry').hidden=true;
   notice();formAction();sidebar();controls();
+  return true;
 }
 function prefill(s){
   const problem=validate(s);
@@ -713,6 +752,25 @@ $('applySnapshot').onclick=async()=>{
   }finally{busy=false;controls()}
   request({action:'refresh',id:current.id,snapshot});
 };
+function explain(){
+  const id=$('lesson').value, card=cards[id];
+  set('meaning',card.structure);
+  set('caution','留意　'+card.risk);
+  $('prepare').hidden=!service||!Object.prototype.hasOwnProperty.call(names,id);
+}
+if(Object.keys(cards).length){
+  for(const [id,card] of Object.entries(cards))$('lesson').add(new Option(id+'　'+card.name,id));
+  if(cards.C06)$('lesson').value='C06';
+  $('lesson').onchange=explain;
+  $('prepare').onclick=()=>{
+    if(!edit())return;
+    $('strategy').value=$('lesson').value;
+    formFields();formAction();$('label').focus();
+  };
+  set('learnTitle','策略速查　·　'+Object.keys(cards).length+' 个概念，离线可读');
+  $('learn').hidden=false;
+  explain();
+}
 if(service){
   request({action:'list'});
 }else{

@@ -77,7 +77,7 @@ class Book(unittest.TestCase):
         self.fetch.assert_called_once_with("XYZ", LEGS)
         self.assertEqual(book["provider"], "futu")
         self.assertEqual(book["as_of"], "2025-01-03")
-        self.assertEqual(book["freshness"], "same_day")
+        self.assertEqual(book["freshness"], "previous_close")
         self.assertEqual((book["age_seconds"], book["skew_seconds"]), (70, 10))
         self.assertEqual([q["bid"] for q in book["quotes"]], [1, 2, 3, 4])
         self.assertEqual(book["quotes"][0], dict(kind="call", expiry=FAR, strike=105, bid=1,
@@ -93,6 +93,7 @@ class Book(unittest.TestCase):
         for n in range(1, 5):
             result = desk.read_book("XYZ", LEGS[:n], self.manual, NOW)
             self.assertEqual(result["provider"], "manual")
+            self.assertEqual(result["freshness"], "historical")
             self.assertEqual(result["spot_time"], "2025-01-03T16:00:00-05:00")
             self.assertIsNone(result["quotes"][0]["iv"])
             self.assertEqual([(q["kind"], q["expiry"], q["strike"]) for q in result["quotes"]], LEGS[:n])
@@ -167,6 +168,24 @@ class Book(unittest.TestCase):
         self.assertTrue(book["expired"])
         self.assertEqual(book["freshness"], "historical")
         self.fetch.assert_not_called()
+
+    def test_intraday_checks_every_selected_leg_and_the_final_response_time(self):
+        now = at("2025-01-03T15:30:00")
+        self.now.return_value = now
+        self.snapshot["spot_time"] = now.isoformat()
+        for leg in self.snapshot["quotes"]:
+            leg["stamp"] = now.isoformat()
+        for i, leg in enumerate(self.snapshot["quotes"]):
+            for stamp, code in (("10:30:00", "stale_snapshot"), ("15:27:59", "asynchronous_snapshot"),
+                                ("15:30:01", "invalid_snapshot")):
+                leg["stamp"] = "2025-01-03T" + stamp + "-05:00"
+                with self.subTest(i=i, code=code), self.assertRaisesRegex(sr.RefreshError, "^" + code + "$"):
+                    desk.read_book("XYZ", LEGS, None, now)
+            leg["stamp"] = now.isoformat()
+        self.assertEqual(desk.read_book("XYZ", LEGS, None, now)["freshness"], "same_day")
+        self.now.return_value = at("2025-01-03T15:35:01")
+        with self.assertRaisesRegex(sr.RefreshError, "^stale_snapshot$"):
+            desk.read_book("XYZ", LEGS, None, now)
 
     def test_chain_or_price_ambiguity_fails_closed(self):
         for name, change in (("chain", dict(option_standard_type="NON_STANDARD")),
