@@ -101,3 +101,7 @@ skill 是静态指令，"更新"靠流程：
 - **评估**：按 §二 的用途与证据逐项检查；旧结论注明版本和时间，不永久拒绝某类项目。
 - **落地**：过筛的按 §二 Step 2-4 加进表；券商类同时更新 `_shared/broker-connectors.md`，并改相关主 Skill 的 `version` + `last_updated`
 - 调研 agent prompt 可复用"查开源 trade/投研工具 + 真能用 vs 玩具分级"那套
+
+## B01 区间筛选
+
+B01 标准美股看涨期权链使用 scripts/call_chain.py。仅在用户明确授权富途行情后调用本机 OpenD，依赖其 SDK 和行情权限。分批读取，拒绝错配合约。不可用时接受脱敏手工快照。见[输入与边界](../../elab-model/references/bull-call.md)。

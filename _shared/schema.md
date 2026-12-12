@@ -16,6 +16,7 @@
 | 路径 | 谁写 | 谁读 | 内容 |
 |---|---|---|---|
 | `~/.elab/sessions/<slug>/<时间戳>-<标题slug>.md` | elab-save | elab-restore / elab-report | 投研状态存档（跨会话记忆） |
+| 本机 `index.html`、`desk.html` 和 `reports/` | elab-save / elab-model | 本人 | [投研手记和我的策略](../elab-save/references/journal.md)。index.html、desk.html 是可重建的本地视图，原子更新，不代替不可改原档。策略参数与行情记录独立保存在同目录 strategies.json。 |
 | `~/.elab/sessions/<slug>/report-<date>[-后缀].md` | elab-report | 用户 / 经权限检查的分享版 | 合并存档生成的复盘报告（`<date>` = `date +%Y%m%d`），重名加时间或递增后缀；分享版另加 `public` 标记。**是产物不是存档**：elab-restore / elab-report 读存档时一律排除 `report-*.md` |
 | `~/.elab/trades/<标的>/` | elab-trade Mode A | elab-trade | 交易决策四层结构（01_事实/02_规律/03_定格/04_待解） |
 | `~/.elab/coach/` | elab-coach（`参考打法.md` 由用户或课程放入，只读输入） | elab-coach | 交易能力画像、处方、跟练记录、复测、分享版与用户自选词汇（维度与等级见 `_shared/trading-ability.md`，文件格式见 `elab-coach/references/records.md`） |
@@ -40,6 +41,11 @@ status: open | resolved
 source_skill: <来自哪个 elab- skill 或 对话>
 next_skill: <建议下一步，可空>
 data_classification: unknown  # public | member | private | unknown
+question: <可选，本次实际提问>
+discussion: <可选，按发言顺序的脱敏摘要数组>
+summary: <可选，本次新增信息>
+symbols: <可选，标的代码数组>
+report: <可选，本机 B01 报告的单一文件名>
 previous_snapshot: <可省略，接续时为同项目的确切旧档文件名>
 previous_sha256: <仅工具生成，旧档可能没有>
 sources:

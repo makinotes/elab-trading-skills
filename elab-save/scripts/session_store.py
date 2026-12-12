@@ -15,6 +15,7 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -29,7 +30,8 @@ MAX_INPUT_BYTES = 1024 * 1024
 CLASSIFICATIONS = frozenset({"public", "member", "private", "unknown"})
 SECTIONS = ("关键判断", "已排除的方向", "待回填假设", "下一步")
 FIELDS = frozenset({"title", "source_skill", "next_skill", "data_classification",
-                    "sources", "body", "previous_snapshot", "status"})
+                    "sources", "body", "previous_snapshot", "status",
+                    "question", "discussion", "summary", "symbols", "report"})
 REQUIRED = frozenset({"title", "source_skill", "data_classification", "sources", "body"})
 SOURCE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
 SKILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")
@@ -200,6 +202,21 @@ def validate_payload(payload: Dict[str, Any], status: str) -> Dict[str, Any]:
             raise StoreError("Body references an undeclared source ID.")
     if not any(headings[0].end() <= citation.start() < headings[1].start() for citation in citations):
         raise StoreError("Key judgments must reference at least one declared source.")
+    # Optional, explicit conversation excerpts. Never infer them from account data.
+    for key, limit in (("question", 4000), ("summary", 8000)):
+        if key in payload:
+            _text(payload[key], limit)
+    for key, maximum, limit in (("discussion", 100, 4000), ("symbols", 50, 40)):
+        if key in payload:
+            values = payload[key]
+            if not isinstance(values, list) or len(values) > maximum:
+                raise StoreError("Invalid journal list.")
+            for item in values:
+                _text(item, limit)
+                if key == "symbols" and not re.fullmatch(r"[A-Za-z0-9.^:_-]+", item):
+                    raise StoreError("Invalid symbol label.")
+    if "report" in payload and not re.fullmatch(r"b01-[A-Za-z0-9_-]+[.]html", _text(payload["report"], 150)):
+        raise StoreError("Expected a local B01 report filename.")
     previous = payload.get("previous_snapshot")
     if previous is not None:
         _snapshot_name(previous)
@@ -351,6 +368,9 @@ def render_snapshot(payload: Dict[str, Any], slug: str, status: str, created: st
                          ("next_skill", payload.get("next_skill") or ""),
                          ("data_classification", payload["data_classification"])):
         header.append(field + ": " + quote(value))
+    for key in ("question", "discussion", "summary", "symbols", "report"):
+        if key in payload:
+            header.append(key + ": " + quote(payload[key]))
     if payload.get("previous_snapshot") is not None:
         header.append("previous_snapshot: " + quote(payload["previous_snapshot"]))
         if previous_sha256:
@@ -413,7 +433,7 @@ def _history(fd: int, slug: str, name: str, *, reserved_bytes: int = 0) -> list:
     return history
 
 
-def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: str) -> Dict[str, str]:
+def _save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: str) -> Dict[str, str]:
     """Create one immutable snapshot; never infer status from pending body text."""
     validate_payload(payload, status)
     _slug(slug)
@@ -470,6 +490,68 @@ def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: 
         raise StoreError("Unable to save snapshot safely; no existing snapshot was overwritten.") from None
 
 
+def _journal_module():
+    # Also works for isolated loaders which do not add this folder to sys.path.
+    path = Path(__file__).resolve().with_name("journal.py")
+    spec = importlib.util.spec_from_file_location("elab_local_journal", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _journal_entry(fd, name, slug):
+    try:
+        entry = _snapshot(fd, name, slug)
+    except StoreError:
+        # Some pre-schema journals used a level-one heading and plain text.
+        # Only display those, never use them as verified history links.
+        _snapshot_name(name)
+        meta = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
+            raise
+        raw = _readback(fd, name, (meta.st_dev, meta.st_ino))
+        if not raw.startswith(b"# ") or len(raw) > 2 * MAX_INPUT_BYTES:
+            raise
+        text = raw.decode("utf-8")
+        _reject_credentials([text, name])
+        title, _, body = text.partition("\n")
+        if not title[2:].strip() or not body.strip():
+            raise
+        return dict(name=name, sha256=hashlib.sha256(raw).hexdigest(), status="unknown",
+                    classification="unknown", previous_snapshot=None, previous_sha256=None,
+                    text="---\ntitle: " + json.dumps(title[2:].strip()) + "\n---\n" + body)
+    _reject_credentials([entry["text"], name])
+    for line in entry["text"][4:].split("\n---\n", 1)[0].splitlines():
+        raw = line.partition(":")[2].strip()
+        if raw.startswith(('"', '[')):
+            try:
+                _reject_credentials(json.loads(raw))
+            except ValueError:
+                if raw.startswith('"'):
+                    raise StoreError("Invalid journal field.") from None
+    return entry
+
+
+def update_journal(root, *, rebuild=False, auto=None, preferences=False, prepare=False):
+    try:
+        return _journal_module().run(Path(root), _journal_entry, StoreError, rebuild=rebuild,
+                                     auto=auto, preferences=preferences, prepare=prepare)
+    except Exception as exc:
+        # Never print parser exceptions or file contents from untrusted old notes.
+        raise StoreError("Journal unavailable. Check the local path and installed files.") from exc
+
+
+def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: str) -> Dict[str, Any]:
+    receipt = _save_snapshot(payload, state_root, slug, status)
+    # The immutable note has already been verified. A derived view is retryable
+    # without creating a second note or changing an existing one.
+    try:
+        receipt["journal"] = update_journal(state_root)
+    except StoreError:
+        receipt["journal"] = {"status": "failed", "retry": "journal --rebuild"}
+    return receipt
+
+
 def trace_snapshots(state_root: Path, slug: str, name: Optional[str] = None) -> Dict[str, Any]:
     """Follow explicit links only, newest first. Never mkdir, chmod, or choose a tie."""
     _slug(slug)
@@ -512,13 +594,23 @@ def main(argv: Optional[Any] = None) -> int:
     save.add_argument("--slug", required=True)
     save.add_argument("--status", required=True, choices=("open", "resolved"))
     save.add_argument("--input", required=True, help="redacted JSON file, or - for stdin")
+    journal = commands.add_parser("journal", help="refresh the local research journal")
+    journal.add_argument("--state-root", required=True, type=Path)
+    action = journal.add_mutually_exclusive_group()
+    action.add_argument("--rebuild", action="store_true", help="ignore the previous index")
+    action.add_argument("--preferences", action="store_true", help="inspect the opt-in setting without writing")
+    action.add_argument("--auto", choices=("on", "off"), help="set local auto-archive preference")
+    action.add_argument("--prepare", action="store_true", help="prepare a private reports folder")
     trace = commands.add_parser("trace", help="read one project history without changing files")
     trace.add_argument("--state-root", required=True, type=Path)
     trace.add_argument("--slug", required=True)
     trace.add_argument("--name", help="exact snapshot filename in this project")
     try:
         args = parser.parse_args(argv)
-        if args.command == "trace":
+        if args.command == "journal":
+            receipt = update_journal(args.state_root, rebuild=args.rebuild, auto=args.auto,
+                                     preferences=args.preferences, prepare=args.prepare)
+        elif args.command == "trace":
             receipt = trace_snapshots(args.state_root, args.slug, args.name)
         else:
             receipt = save_snapshot(load_input(args.input), args.state_root, args.slug, args.status)

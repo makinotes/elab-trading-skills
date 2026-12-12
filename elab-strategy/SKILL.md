@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.4.2"
+  version: "0.5.0"
   last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["references/index.md", "elab-model/scripts/quote_study.py", "elab-model/references/quote-study.md", "elab-model/scripts/strategy_replay.py", "elab-model/references/strategy-replay.md", "elab-research/scripts/strategy_context.py（自研快照）", "elab-model/scripts/scenario.py", "elab-model/scripts/strategy_cases.py", "elab-model/references/strategy-cases.md", "elab-model/scripts/price_windows.py", "elab-model/references/price-windows.md", "references/price-evidence.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
+  requires: '["elab-model/references/bull-call.md", "elab-save/references/journal.md", "references/index.md", "elab-model/scripts/quote_study.py", "elab-model/references/quote-study.md", "elab-model/scripts/strategy_replay.py", "elab-model/references/strategy-replay.md", "elab-research/scripts/strategy_context.py（自研快照）", "elab-model/scripts/scenario.py", "elab-model/scripts/strategy_cases.py", "elab-model/references/strategy-cases.md", "elab-model/scripts/price_windows.py", "elab-model/references/price-windows.md", "references/price-evidence.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
   outputs: '["<状态根>/strategy/vol/<时间戳>.json（用户确认的分档规则与方案）", "<状态根>/strategy/data/（用户授权下载或提供的行情 CSV）"]'
 ---
 
@@ -30,6 +30,8 @@ metadata:
 
 一个会话只出一次，只出这一行，不展开、不加欢迎语；用户说不要就不再出。完整署名规范见 `_shared/credit.md`。用户要求纯 JSON、严格输出结构或关闭署名时省略回显。
 <!-- /credit:startup -->
+
+B01 区间筛选、预算或交互分析优先走[牛市看涨价差](../elab-model/references/bull-call.md)。同组报价不跨日，用户未指定候选时只按行权价展示合格配对，不代选。想固化或更新已选价差，按[我的策略](../elab-save/references/journal.md)在本机处理。
 
 需要用期权买卖价、历史波动率或真实到期记录时，按[盘口与历史模拟](../elab-model/references/quote-study.md)逐腿核对。先报时间、可用数量、费用和有效样本，再报结论。用真实快照做历史冲击时，单列行情日期与历史数据范围；用历史报价模拟时，同时报告剔除原因和严重尾部风险。
 

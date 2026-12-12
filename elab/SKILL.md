@@ -2,7 +2,7 @@
 name: elab
 description: |
   EdgeLab Trading Skills 主入口。根据问题自动路由到交易记录、标的研究、决策消解、交易能力训练、期权单子核对、策略卡与情景比较、概念拆解、博主公开内容审计；用户要求连接、切换或指定富途/长桥/IBKR 数据时进入共享券商连接引导。
-  触发方式：$elab、/elab、「我有个投研/期权的问题」「帮我看看这笔交易/持仓」「同一持股换几种方式保护，盈亏差多少」「我要用富途/长桥/IBKR 数据」
+  触发方式：$elab、/elab、「我有个投研/期权的问题」「帮我看看这笔交易/持仓」「打开投研手记」「我的策略」「刷新我的价差」「同一持股换几种方式保护，盈亏差多少」「我要用富途/长桥/IBKR 数据」
   EdgeLab Trading Skills entry point. Routes to the right elab- skill.
   Trigger: $elab, /elab, "help me with my trade/research"
 license: CC-BY-NC-4.0
@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.22"
+  version: "0.7.0"
   last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
+  requires: '["elab-save/references/journal.md", "elab-model/references/bull-call.md", "references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
   outputs: "[]"
 ---
 
@@ -38,6 +38,10 @@ metadata:
 先判断用户要完成的事，不替用户选择交易方向、时点或合约。
 
 - 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
+- 「打开投研手记」「最近研究了什么」「以后自动存档」「我的策略」「点刷新重算固定价差」走 [elab-save 的本机入口](../elab-save/references/journal.md)。区分重建手记与刷新行情。不会因查看、刷新、导出就替用户追加一份研究结论。
+- 牛市看涨价差（B01）的区间筛选、预算比较、固化参数或生成交互报告，走 [B01 流程](../elab-model/references/bull-call.md)。用 elab-strategy 核对结构和风险，elab-research 取数，elab-model 计算。需要保存时同时调用 elab-save。
+- 对有实质内容的完整研究，在交付前按[收口约定](../_shared/capture-closing.md)检查是否已开启自动存档。纯算术、概念问答、只读演练、用户拒绝保存或明确限定输出时不额外读写。
+
 - 用户要存档、接续、补记或更正时优先走状态流程。仅保存直接读 `elab-save/SKILL.md`。接续先读 `elab-restore/SKILL.md`，用同一项目与状态根核实历史。核对已提供的成交、撤单、个人上限或规则变化时交给 `elab-trade/SKILL.md` 的股数核对与交易一致性章节。用户只核对时只读。只把已知明细交给计算工具，不猜日期、状态和规则。
 - 用户已在题中给出完整历史价或假设盘口，且只要求算数时，直接按下两条用一次本地计算核对，省略取数、路由表和其他参考文件。只有需要读取快照、取真实报价或历史记录时才读[逐腿核对](../elab-model/references/quote-study.md)。
 - 题给收盘序列求 HV，直接执行 `python3 -B elab-model/scripts/realized_history.py`，标准输入 JSON 含 through 截止日、closes 数组（每行 [日期,价格]，日期为 YYYY-MM-DD）、lookbacks 收益段数数组、annualization 年化期数。不需参考价或期权参数。只保留不晚于截止时点的收盘。说明历史样本与期权价格隐含的未来波动的期限差异。

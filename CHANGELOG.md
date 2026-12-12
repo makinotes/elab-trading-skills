@@ -2,6 +2,13 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.15.0 投研手记和我的策略
+
+- elab 0.7.0、elab-save 0.5.0 和 elab-restore 0.4.3 增加本机投研手记。存档后更新同一页，支持回看提问、讨论、来源与更正，接续前核对原档。按需开启自动存档。
+- elab-strategy 0.5.0、elab-model 0.10.0 和 elab-research 0.10.0 增加牛市看涨价差的预算筛选、历史情景与离线交互报告。支持授权的本机行情和手工输入。
+- 我的策略可固定一组牛市看涨价差参数。在本机工作台点刷新，对比当前与此前报价。缺失、过期、超预算均明确提示。不含账户或委托操作。
+- 包含以下开发版累积的四张策略卡、波动率和逐腿报价核对工具。更新前保留私人状态与自定义文件，回退用 `bash update.sh --to v0.12.0`。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.14.1：直接核算题给历史序列（开发版）
 
 - elab 0.6.22、elab-model 0.9.1 支持只用截止日和收盘序列算历史波动率。题给盘口可直接验证逐腿收付。

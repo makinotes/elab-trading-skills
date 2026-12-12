@@ -47,6 +47,8 @@
 
 同一时点的标的价、各腿买卖报价、到期、IV、股息和事件日。先按套件取数顺序核实；没有实时报价就列缺项。到期损益不能直接当作持有期成交价。
 
+比较多个到期日或做预算筛选时，使用[价差报告](../../../elab-model/references/bull-call.md)。固定本人已选的两档参数可在[我的策略](../../../elab-save/references/journal.md)用新快照重算。
+
 ## 用 elab 怎么算
 
 对照你给的情景，按[计算说明](../../../elab-model/references/strategy-cases.md)运行 `strategy_cases.py`。实际单据、规则、指派及移仓交给 `elab-options`；缺保证金时只陈述限制。需要留档时经确认交给 `elab-trade`。

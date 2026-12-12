@@ -2,18 +2,18 @@
 name: elab-save
 description: |
   EdgeLab · 把当前投研/交易决策的关键状态存到本地，下次回来接着用。
-  触发方式：/elab-save、/存档、「记下来」「这个判断留着」「存一下」
+  触发方式：/elab-save、/存档、「记下来」「这个判断留着」「存一下」「打开投研手记」「我的策略」「刷新已固定的价差」
   EdgeLab · Save current research/decision state to disk for cross-session recall.
   Trigger: /elab-save, "save this", "remember this analysis"
 author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.4.2
+version: 0.5.0
 last_updated: 2026-12-12
 visibility: public
-requires: ["scripts/session_store.py", "references/session-input.md", "_shared/schema.md"]
-outputs: ["~/.elab/sessions/ (存档)"]
+requires: ["scripts/session_store.py", "scripts/journal.py", "scripts/journal.html", "scripts/desk_store.py", "scripts/desk_server.py", "scripts/desk.html", "references/journal.md", "elab-model/scripts/strategy_refresh.py", "references/session-input.md", "_shared/schema.md"]
+outputs: ["~/.elab/sessions/ (存档)", "本机投研手记 index.html、我的策略 desk.html、策略定义与行情记录"]
 ---
 
 # elab-save：投研状态存档
@@ -41,6 +41,12 @@ outputs: ["~/.elab/sessions/ (存档)"]
 **你不做分析，不做决策。** 分析是别的 elab- skill（或对话）的事，你只做记录。
 
 > 依赖套件内 `_shared/schema.md` 的状态与分享契约；不依赖 EdgeLab 服务器。
+
+## 投研手记与我的策略
+
+先区分查看、刷新行情和新增记录。用户要打开手记、整理旧档、开启或停用自动存档、固定策略、查看或刷新已保存的参数时，按[投研手记](references/journal.md)执行对应操作，不走下方的新增对话流程。只看手记时不给每次查看另存副本。我的策略目前支持 B01。
+
+用户要求保存分析时，连同多次提问、关键约束、讨论与修正整理为一次有来源的增量记录。尽量填写 question、discussion、summary 和 symbols，保留说话者，问题缺失时留空不猜。每次正常保存都会核验并更新本机手记，首次会扫描同一状态根 sessions 内各项目。
 
 ## 措辞约定（对用户）
 
@@ -124,7 +130,7 @@ sources:
 **接续与持仓**：从明确旧档继续时，必须填 `previous_snapshot` 并在正文保留原档引用。记录能独立复核的最短明细。分账户别名、市场标的及开仓引用列出起点和截至时刻，按事件时间列委托、逐笔成交标识与数量、撤销余量、尚未确认项。原计划、用户确认的规则与生效范围、AI 建议分行。补录或更正写明原值、新值、证据和收到顺序，不静默改掉当时结论。缺信息标待核。不得存完整账号或原始敏感单号，必要时使用跨次一致的本地代号。
 
 ### Step 4 确认
-核对工具的成功回执与新档内容，再告诉用户项目、标题、判断数量、状态和真实文件路径；使用自定义状态根时给出带路径的接续请求，注明本机保存与同步各自结果。用户已经要求保存时直接完成，不再询问“要不要存”。接着旧档回填时保留原判断及旧档引用，另记事件日期、来源、回填结果和当前状态。
+核对工具的成功回执与新档内容，按手记说明检查 journal 的 path、status、skipped 和附件状态，给出可点击的固定入口。若仅页面失败，单独重建，不重复保存。再告诉用户项目、标题、判断数量、状态和真实文件路径；使用自定义状态根时给出带路径的接续请求，注明本机保存与同步各自结果。用户已经要求保存时直接完成，不再询问“要不要存”。接着旧档回填时保留原判断及旧档引用，另记事件日期、来源、回填结果和当前状态。
 
 ## 合规
 

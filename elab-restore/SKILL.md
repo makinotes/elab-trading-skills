@@ -9,10 +9,10 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.4.2
+version: 0.4.3
 last_updated: 2026-12-12
 visibility: public
-requires: ["elab-save/scripts/session_store.py", "_shared/schema.md", "同一状态根内 elab-save 的存档"]
+requires: ["elab-save/references/journal.md", "elab-save/scripts/session_store.py", "_shared/schema.md", "同一状态根内 elab-save 的存档"]
 outputs: []
 ---
 
@@ -59,6 +59,8 @@ outputs: []
 ## 项目隔离
 
 同 elab-save，按 `_shared/schema.md §一` 解析状态根与项目；`--slug` 显式指定。
+
+用户从[投研手记](../elab-save/references/journal.md)点接续时，使用其指定的原始项目、状态根和文件名，按下文 trace 核对。同名、同秒、来源权限和修正都以原档为准。手记、分析页与策略刷新结果只用于浏览，不能据此认定为本人判断、交易或已结项。只要求查看或刷新手记时转 elab-save 的 journal，不新增记录。
 
 ## 工作流程
 

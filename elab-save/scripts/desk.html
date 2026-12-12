@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@SCRIPT_HASH@@'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>我的策略 · EdgeLab</title>
+<style>
+:root{--paper:#fcfcf9;--ink:#20332e;--dim:#576c65;--line:#d8e0d9;--green:#145849;--warm:#a15734;--soft:#ebf2ec;--serif:"Songti SC",STSong,"Noto Serif CJK SC",serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:0 44px 40px}
+header,.bar,.actions,.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+header{border-bottom:1px solid var(--ink);min-height:76px}
+.brand{font:600 23px Georgia,serif;letter-spacing:-.85px}
+.brand svg{color:var(--green)}
+h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
+h1{font:600 40px/1.28 var(--serif);letter-spacing:2px}
+h2{font:600 24px/1.5 var(--serif)}
+h3{font-size:16px;font-weight:600}
+.intro{padding:32px 0 26px}
+.intro p,.sub{margin-top:6px}
+small,.note,label,footer{font-size:13px;color:var(--dim)}
+a,button,summary{cursor:pointer;color:var(--green)}
+a{text-decoration:none;font-size:14px}
+button,input,select{font:inherit;line-height:1.45;font-size:14px}
+button{background:none;border:0;padding:7px 0}
+button:not(:disabled):hover,a:hover,summary:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+:disabled{opacity:.56;cursor:default}
+.solid,.outline{padding:8px 15px;border-radius:5px;font-weight:500;border:1px solid var(--green)}
+.solid{background:var(--green);color:white}
+.solid:not(:disabled):hover{background:#0c493b;text-decoration:none}
+.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:44px}
+aside,article{border-top:1px solid var(--line);min-width:0;padding-top:14px}
+aside .bar{font-size:14px}
+#saved{margin:10px 0;max-height:56vh;overflow-y:auto}
+#saved button{display:block;text-align:left;width:100%;padding:12px;font-size:15px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;color:var(--ink);border-left:2px solid transparent}
+#saved button[aria-current=true]{background:var(--soft);border-left-color:var(--green)}
+#saved small{display:block;margin-top:4px;font-size:12px}
+#saved p{font-size:13px;color:var(--dim);padding:12px 0}
+#mobileList{display:none}
+#loadPreset{font-size:13px}
+.active{margin-bottom:18px}
+.active>div:first-child{min-width:0;flex:1}
+.active p{font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+fieldset{padding:0;border:0;min-width:0;margin:0}
+.fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 13px;margin:16px 0}
+.wide{grid-column:span 2}
+input,select{display:block;background:transparent;border:1px solid #c8d3cc;min-height:40px;border-radius:5px;padding:7px 9px;width:100%;min-width:0;max-width:100%;margin-top:4px;color:var(--ink)}
+input::placeholder{color:#687b73}
+input[type=file]{border:0;padding-left:0;font-size:13px}
+#editor{margin-bottom:16px}
+#notice{color:var(--green);margin:0 0 16px;font-size:14px;border-left:2px solid;padding:3px 0 3px 12px}
+#notice.warn,.warn,.down{color:var(--warm)}
+.up{color:var(--green)}
+#quoteActions{border-top:1px solid var(--line);padding:16px 0 10px}
+#manual{margin-top:8px;font-size:13px}
+#manual[open]{padding-bottom:8px}
+#manual input{flex:1;min-width:190px;max-width:100%}
+#empty{padding:26px 0;border-top:1px solid var(--line)}
+#asof{color:var(--dim)}
+#risk{margin:16px 0;padding:9px 14px;background:var(--soft);color:var(--green);font-size:14px}
+#risk.warn{background:#f6ece4;color:#853e24}
+.scroll{overflow-x:auto;max-width:100%;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+thead th{font-size:12px;color:var(--dim);font-weight:500;background:#f1f4ef}
+td:first-child,th:first-child{text-align:left}
+tbody th{font-weight:400}
+#comparison td:nth-child(2){font-weight:600}
+tbody tr:hover{background:#f3f6f2}
+.unit{padding:18px 0 2px}
+details.unit summary{font-size:15px;font-weight:500}
+#historyWrap{max-height:19rem}
+#historyWrap thead{position:sticky;top:0}
+footer{border-top:1px solid var(--line);margin-top:34px;padding-top:16px}
+[hidden]{display:none!important}
+@media(max-width:845px){
+ main{padding:0 18px 28px}header{min-height:60px}.intro{padding:22px 0 18px}h1{font-size:32px}
+ .layout{display:block}aside{margin-bottom:14px;padding-top:10px}#saved{display:none}
+ #mobileList{display:block;margin:4px 0}#loadPreset{padding:5px 0}
+ input,select{font-size:16px}h2{font-size:21px}
+ .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .active{align-items:flex-start}.active>div:first-child{flex-basis:65%}
+ th,td{padding:8px 6px;font-size:13px}thead th{font-size:12px}
+ .solid,.outline{padding:8px 10px}#risk{padding:8px 10px}
+}
+@media(max-width:410px){main{padding:0 14px 24px}.fields{column-gap:9px}#dateLabel,#tickerLabel{grid-column:span 2}.active>div:first-child{flex-basis:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 2H3v20h18M3 12h12M8 7h11M8 17h8"/></svg>EdgeLab</span><a href="index.html">← 投研手记</a></header>
+<div class="intro"><h1>我的策略</h1><p class="note">牛市看涨价差 · 一组标准美股合约 · 美元计价</p></div>
+<noscript>请在支持 JavaScript 的浏览器中打开本机工作台。</noscript>
+<div class="layout">
+<aside>
+<div class="bar"><strong id="count">已保存</strong><button id="create" type="button" disabled>＋ 新建</button></div>
+<div id="saved"></div>
+<select id="mobileList" aria-label="查看已保存策略" disabled></select>
+<button id="loadPreset" type="button" disabled>导入策略文件（JSON）</button>
+<input id="presetFile" type="file" accept=".json,application/json" hidden>
+</aside>
+<article>
+<p id="notice" role="status" aria-live="polite">正在读取本机记录…</p>
+<button id="retry" type="button" hidden>重新读取</button>
+<div id="active" class="bar active" hidden>
+<div><h2 id="name"></h2><p id="contract"></p><p id="terms" class="note"></p></div>
+<button id="edit" type="button" class="outline">编辑策略</button>
+</div>
+<form id="editor" autocomplete="off" hidden>
+<fieldset id="formBody">
+<h2 id="formTitle">新建策略</h2>
+<div class="fields">
+<label class="wide">名称<input id="label" required maxlength="80" placeholder="例如，季报后观察"></label>
+<label id="tickerLabel">标的代码<input id="symbol" required maxlength="6" pattern="[A-Za-z]{1,6}" autocapitalize="characters" spellcheck="false" placeholder="美股代码"></label>
+<label id="dateLabel">固定到期日（美东）<input id="expiry" type="date" required></label>
+<label>买入 Call 行权价<input id="low" type="number" min=".01" max="1000000" step=".01" required inputmode="decimal"></label>
+<label>卖出 Call 行权价<input id="high" type="number" min=".01" max="1000000" step=".01" required inputmode="decimal"></label>
+<label>单笔最大亏损预算<input id="budget" type="number" min=".01" max="1000000" step=".01" required inputmode="decimal"></label>
+<label>整组费用<input id="fees" type="number" min="0" max="1000000" step=".01" inputmode="decimal" placeholder="未知可留空"></label>
+<label class="wide">到期涨跌幅（%，逗号分隔）<input id="shocks" placeholder="例如，-5, 0, 5, 10" maxlength="1200"></label>
+</div>
+<div class="actions"><button id="save" type="submit" class="solid">保存策略</button><button id="cancel" type="button">取消</button></div>
+<p class="note sub" id="saveNote"></p>
+</fieldset></form>
+<div id="quoteActions" hidden>
+<div class="actions"><button id="refresh" type="button" class="solid">刷新行情</button><small id="provider"></small></div>
+<details id="manual"><summary>使用本地行情快照</summary>
+<p class="note sub">选择一个脱敏的 JSON 文件，内容为该标的的一份标准快照，包含参考价与两腿 Call 的买卖价、挂单量和带时区的更新时间。文件仅交给本机服务核算。</p>
+<div class="actions"><input id="snapshot" type="file" accept=".json,application/json" aria-label="行情快照 JSON"><button type="button" class="outline" id="applySnapshot" disabled>用快照试算</button></div>
+</details>
+</div>
+<p class="note" id="empty" hidden>尚无行情记录。刷新行情或用本地快照试算后，结果会保留在这份策略下。</p>
+<div id="results" hidden>
+<p class="note" id="asof"></p>
+<p id="risk"></p>
+<h3>到期损益对照</h3>
+<div class="scroll"><table>
+<thead><tr><th>每组 100 股</th><th>本次</th><th>上次</th><th>变化</th></tr></thead>
+<tbody id="comparison"></tbody></table></div>
+<p class="note" id="compareNote"></p>
+<details id="legsBlock" class="unit"><summary>两腿报价与更新时间</summary>
+<div class="scroll"><table><thead><tr><th>合约</th><th>买价 × 张</th><th>卖价 × 张</th><th>隐含波动率</th><th>更新时间</th></tr></thead>
+<tbody id="legs"></tbody></table></div><p class="note" id="timing"></p></details>
+<section id="scenariosBlock" class="unit"><h3>到期情景</h3>
+<div class="scroll"><table><thead><tr><th>涨跌幅</th><th>到期股价</th><th>整组损益</th><th>上次同涨幅</th></tr></thead><tbody id="scenarios"></tbody></table></div>
+<p class="note">两次试算分别从各自的参考价起算，涨幅相同时，到期股价也可能不同。</p></section>
+<section class="unit"><h3 id="historyTitle">刷新记录</h3>
+<div id="historyWrap" class="scroll"><table><thead><tr><th>行情日（美东）</th><th>来源</th><th>参考价</th><th>净付/股</th><th>保本价</th><th>预算剩余</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+<p class="note">按试算时间倒序排列。价差净付取买腿卖价减卖腿买价。两腿可能不同步，成交价格以实际市场为准。</p></section>
+</div>
+</article>
+</div>
+<footer>本机保存，点击后才查询行情。工作台不执行交易，也不自动更换到期日。最大亏损按完整价差持有至到期计算，提前指派和单腿交割可能需要额外资金。</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const set = (id, text) => { $(id).textContent = text; };
+const node = (type, text) => { const el=document.createElement(type); el.textContent=text; return el; };
+const service = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+const readonly = '离线阅读。请让 EdgeLab 打开本机工作台，即可保存策略、刷新行情。';
+const errors = new Map(Object.entries({
+  invalid_spec:'请核对名称、行权价和到期日。到期日须为美股交易日。',
+  expired:'这组期权已到期。可留作回顾，或编辑到期日另存一份。',
+  stale_snapshot:'报价跨日、早于上次记录或已过时，请核对时间。',
+  invalid_snapshot:'请使用单个标准行情快照，并检查日期、时区和字段。',
+  instrument_mismatch:'快照的标的、币种或合约规格与所选策略不符。',
+  missing_quote:'缺少其中一条腿的有效双边报价。',
+  crossed_market:'买价高于卖价，未采用这次报价。',
+  insufficient_depth:'挂单量不足一张或未知。',
+  duplicate_contract:'快照里有重复合约，请核对。',
+  invalid_debit:'组合净付不为正，无法按牛市看涨价差计算。',
+  no_profit:'成本已达到或超过价宽，没有正收益空间。',
+  sdk_unavailable:'本机缺少富途行情组件，可改用本地快照。',
+  chain_unavailable:'无法读取期权链，请核对行情权限或上传快照。',
+  no_standard_calls:'该到期日没有可用的标准看涨合约。',
+  snapshot_unavailable:'未取得行情快照，请检查本机行情连接。',
+  missing_snapshot:'缺少该标的或合约的行情快照。',
+  provider_error:'行情服务未返回有效报价，可改用本地快照。',
+  provider_disabled:'本机未开启富途行情，可改用本地快照。',
+  not_found:'这份策略已不存在，请重新读取。',
+  invalid_id:'未找到此策略，请重新读取。',
+  invalid_request:'请核对所填内容和文件格式。',
+  duplicate_strategy:'这组策略已保存，可从左侧选择。',
+  save_as_new:'请将新参数另存为一组策略。',
+  strategy_changed:'读取期间策略发生变化，请重新打开。',
+  conflict:'原策略发生变化，请重新读取后再试。',
+  too_large:'文件太大，请只保留需要的合约。',
+  offline:'无法连接本机服务。请让 EdgeLab 重新打开本机工作台。'
+}));
+let items=[], current=null, editing=false, dirty=false, busy=false, futu=false, ready=false;
+function notice(text='', warn=false){
+  set('notice',text); $('notice').hidden=!text; $('notice').classList.toggle('warn',warn);
+}
+function errorText(code){
+  return errors.get(code)||'未能完成，请核对输入或重新打开本机工作台。';
+}
+function exact(obj, fields, optional=[]){
+  return obj && typeof obj==='object' && !Array.isArray(obj) &&
+    fields.every(k=>Object.prototype.hasOwnProperty.call(obj,k)) &&
+    Object.keys(obj).every(k=>fields.includes(k)||optional.includes(k));
+}
+function cents(n){
+  return Number.isFinite(n) && n>=0 && n<=1000000 && Math.round(n*100)/100===n;
+}
+function validate(s){
+  if(!exact(s,['name','symbol','expiry','strikes','budget','fees','shocks'])) return '策略文件字段不符，请使用分析页导出的策略 JSON。';
+  if(typeof s.name!=='string' || !s.name.trim() || s.name.length>80 || /[<>\p{C}]/u.test(s.name)) return '请填写简短的策略名称，不含控制符或尖括号。';
+  if(typeof s.symbol!=='string'||!/^[A-Z]{1,6}$/.test(s.symbol)) return '美股代码需填写 1 至 6 个英文字母。';
+  if(typeof s.expiry!=='string'||!/^\d{4}-\d\d-\d\d$/.test(s.expiry)) return '请填写固定到期日。';
+  const day=new Date(s.expiry+'T00:00:00Z');
+  if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==s.expiry||[0,6].includes(day.getUTCDay())) return '到期日应为有效的美股交易日。';
+  if(!Array.isArray(s.strikes)||s.strikes.length!==2||!s.strikes.every(cents)||s.strikes[0]<=0||s.strikes[0]>=s.strikes[1]) return '行权价须为正数，买入价低于卖出价，最多两位小数。';
+  if(!cents(s.budget)||s.budget<=0||!(s.fees===null||cents(s.fees))) return '预算须为正，费用不能为负，金额最多两位小数。';
+  if(!Array.isArray(s.shocks)||s.shocks.length>100||new Set(s.shocks).size!==s.shocks.length||
+     !s.shocks.every(v=>typeof v==='number' && v>=-100 && v<=1000 && cents(Math.abs(v))))
+    return '涨跌幅用逗号分隔，每项在 −100 到 1000 之间，最多两位小数，最多 100 个不同的值。';
+  return '';
+}
+const numeric = n => Number.isFinite(n);
+function fmt(n, digits=2){
+  return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:digits});
+}
+function money(n,digits=2){
+  return numeric(n)?(n<0?'−':'')+'$'+fmt(Math.abs(n),digits):'—';
+}
+function signed(n){
+  return numeric(n)?(n>0?'+':'')+money(n):'—';
+}
+function pct(n, suffix='%'){
+  return numeric(n)?(n>0?'+':n<0?'−':'')+fmt(Math.abs(n))+suffix:'—';
+}
+function stamp(value){ return value ? String(value).replace('T',' ').replace(/\.\d+/,'') : '时间待核'; }
+function origin(q){
+  if(q.provider==='manual') return '本地快照 · '+q.source;
+  if(q.provider==='futu'||q.source==='futu_snapshot') return '富途';
+  return q.source||'来源待核';
+}
+function easternDate(){
+  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date());
+  return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-');
+}
+function expired(){
+  return current && (current.spec.expiry<easternDate()||current.history[0]?.expired===true);
+}
+function controls(){
+  const active=!!current&&!editing;
+  const live=active&&service;
+  const past=expired();
+  $('create').hidden=$('loadPreset').hidden=!service;
+  $('create').disabled=$('loadPreset').disabled=busy||!ready;
+  $('formBody').disabled=busy;
+  $('mobileList').disabled=busy||!items.length;
+  for(const el of $('saved').querySelectorAll('button')) el.disabled=busy;
+  $('active').hidden=!active;
+  $('edit').hidden=!service; $('edit').disabled=busy;
+  $('editor').hidden=!editing;
+  $('quoteActions').hidden=!live;
+  $('snapshot').disabled=busy;
+  $('refresh').disabled=!live||!futu||busy||past;
+  $('applySnapshot').disabled=!live||busy||!$('snapshot').files.length;
+  $('results').hidden=!active||!current.history.length;
+  $('empty').hidden=!active||!!current.history.length;
+  $('retry').disabled=busy;
+  if(live){
+    set('provider',past?'已到期，仅支持历史快照。':!futu?'富途未启用，可使用本地快照。':'本机富途 · 只读两腿行情');
+  }
+}
+function detail(s){return s.symbol+' · '+s.expiry+' · '+s.strikes.join(' / ');}
+function sidebar(){
+  set('count','已保存 · '+items.length);
+  const list=$('saved'),mobile=$('mobileList');
+  list.replaceChildren(); mobile.replaceChildren();
+  if(!items.length) list.append(node('p','还没有保存策略。'));
+  if(!current) mobile.add(new Option(items.length?'选择已保存策略':'暂无策略',''));
+  for(const it of items){
+    const b=node('button',it.spec.name);
+    b.type='button';
+    b.append(node('small',detail(it.spec)));
+    b.setAttribute('aria-current',String(it.id===current?.id));
+    b.onclick=()=>select(it);
+    list.append(b);
+    mobile.add(new Option(it.spec.name+' · '+detail(it.spec),it.id));
+  }
+  mobile.value=current?.id||'';
+}
+function row(id, values){
+  const tr=document.createElement('tr');
+  values.forEach((value,i)=>{
+    const cell=node(i===0?'th':'td',value);
+    if(i===0)cell.scope='row';
+    tr.append(cell);
+  });
+  $(id).append(tr);return tr;
+}
+function prices(it){
+  const s=it.spec, [q,last]=it.history;
+  set('name',s.name);
+  set('contract',s.symbol+'　买 '+s.strikes[0]+' C / 卖 '+s.strikes[1]+' C　·　'+s.expiry+' 到期'+(expired()?'（已到期）':''));
+  set('terms','单笔预算 '+money(s.budget)+'　·　'+(s.fees===null?'费用未知，暂未扣费':'整组费用 '+money(s.fees)));
+  if(!q){
+    set('empty', service?'尚无报价。请刷新行情或使用本地快照。':'这份策略尚无试算记录。');
+    return;
+  }
+  const old=q.as_of<easternDate()||q.freshness==='historical'||expired();
+  const status=expired()?'已到期 · 历史记录':old?'历史快照':'当日快照';
+  set('asof',status+'　'+q.as_of+'（美东）　·　'+origin(q)+'　·　标的更新于 '+stamp(q.spot_time));
+  const balance=q.within_budget?'预算剩余 '+money(q.left):'超出预算 '+money(-q.left);
+  set('risk',balance+'。'+(s.fees===null?'上述金额未计费用。':'')+
+      (old?'本次仅供回顾。':'')+'到期损益以本次净付计算，报价不保证同步成交。');
+  $('risk').classList.toggle('warn',!q.within_budget||old);
+  $('comparison').replaceChildren();
+  const metrics=[
+    ['spot','标的参考价'],['debit','每股净付'],['be','到期保本价'],
+    ['need','保本所需涨跌'],['loss','理论最大亏损'],['profit','理论最大盈利'],
+    ['left','预算剩余'],['vs_mid','较中间价多付']
+  ];
+  for(const [key,label] of metrics){
+    const percent=key==='need';
+    const display=n=>percent?pct(n):money(n,key==='be'?4:2);
+    const a=q[key],b=last?.[key],diff=numeric(a)&&numeric(b)?Math.round((a-b)*10000)/10000:null;
+    const tr=row('comparison',[label,display(a),display(b),percent?pct(diff,' 个百分点'):numeric(diff)?(diff>0?'+':'')+money(diff,key==='be'?4:2):'—']);
+    if(key==='left'&&a<0)tr.children[1].className='down';
+  }
+  set('compareNote','本次试算 '+stamp(q.refreshed_at)+(last?'　·　上次试算 '+stamp(last.refreshed_at)+'。变化为本次减上次。':'。首次试算，暂无对照。'));
+  $('legsBlock').hidden=!q.legs?.length;
+  $('legs').replaceChildren();
+  for(const leg of q.legs||[]){
+    row('legs',[(leg.side==='buy'?'买 ':'卖 ')+leg.strike+' C',money(leg.bid)+' × '+leg.bid_size,
+      money(leg.ask)+' × '+leg.ask_size,numeric(leg.iv)?fmt(leg.iv*100)+'%':'—',stamp(leg.stamp)]);
+  }
+  set('timing',numeric(q.skew_seconds)?'标的与两腿更新时间最多相差 '+q.skew_seconds+' 秒。':'未提供更新时间差。');
+  $('scenariosBlock').hidden=!q.scenarios?.length;
+  $('scenarios').replaceChildren();
+  for(const point of q.scenarios||[]){
+    const prior=last?.scenarios?.find(p=>p.shock===point.shock);
+    const tr=row('scenarios',[pct(point.shock),money(point.spot,6),signed(point.pl),signed(prior?.pl)]);
+    tr.children[2].className=point.pl<0?'down':point.pl>0?'up':'';
+  }
+  set('historyTitle','刷新记录 · '+it.history.length);
+  $('historyRows').replaceChildren();
+  for(const r of it.history){
+    const tr=row('historyRows',[r.as_of,origin(r),money(r.spot),money(r.debit),money(r.be,4),money(r.left)]);
+    tr.children[0].append(document.createElement('br'),node('small','试算 '+stamp(r.refreshed_at)));
+    if(!r.within_budget)tr.children[5].className='down';
+  }
+}
+function discard(){
+  return !dirty || window.confirm('放弃尚未保存的编辑？');
+}
+function select(it,force=false){
+  if(!force&&(busy||!discard())){ $('mobileList').value=current?.id||''; return; }
+  editing=false; dirty=false; current=it||null;
+  $('manual').open=false; $('snapshot').value=''; $('legsBlock').open=false;
+  $('retry').hidden=true;
+  if(current) prices(current);
+  sidebar();
+  notice(service?'':readonly);
+  controls();
+}
+const value=id=>$(id).value.trim();
+function formSpec(){
+  const parse=v=>/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(v)?Number(v):NaN;
+  return {
+    name:value('label'), symbol:value('symbol').toUpperCase(), expiry:value('expiry'),
+    strikes:[parse(value('low')),parse(value('high'))], budget:parse(value('budget')),
+    fees:value('fees')===''?null:parse(value('fees')),
+    shocks:value('shocks')?value('shocks').split(/[,，]/).map(s=>parse(s.trim().replace(/%$/,''))):[]
+  };
+}
+function sameParams(a,b){
+  return ['symbol','expiry','strikes','budget','fees','shocks'].every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+}
+function formAction(){
+  const s=formSpec(),original=current?.spec;
+  const newVersion=!!original&&!sameParams(original,s);
+  set('save',!original?'保存策略':newVersion?'另存为新策略':'保存名称');
+  set('saveNote',!original?'仅保存定义。确认保存后，可单独刷新这组期权。':
+    newVersion?'参数有变动。新策略单独记录行情，原策略与历史保留。':'改名会保留历史。若变更合约、预算、费用或涨跌幅，将另存为新策略。');
+  $('save').disabled=!!original&&!newVersion&&s.name===original.name;
+  return newVersion||!original?null:current.id;
+}
+function edit(s=null,existing=false){
+  if(!service||!ready||busy||!discard())return;
+  if(!existing)current=null;
+  editing=true;dirty=!existing&&!!s;
+  $('editor').reset();
+  const values=s?{label:s.name,symbol:s.symbol,expiry:s.expiry,low:s.strikes[0],high:s.strikes[1],
+      budget:s.budget,fees:s.fees??'',shocks:s.shocks.join(', ')}:{};
+  for(const [id,v] of Object.entries(values))$(id).value=v;
+  set('formTitle',existing?'编辑策略':s?'核对导入的策略':'新建策略');
+  $('cancel').hidden=!items.length;
+  $('retry').hidden=true;
+  notice();formAction();sidebar();controls();
+}
+function prefill(s){
+  const problem=validate(s);
+  if(problem){notice(problem,true);return}
+  edit(s);
+}
+function applyList(data,key){
+  if(!Array.isArray(data?.items)||data.items.some(it=>!it?.id||!it.spec||!Array.isArray(it.history)))throw Error('invalid_request');
+  const next=key?data.items.find(it=>it.id===key):data.items[0];
+  if(key&&!next)throw Error('not_found');
+  items=data.items; futu=data.futu===true; ready=true;
+  select(next,true);
+}
+function preset(){
+  if(!service || !location.hash.startsWith('#preset='))return;
+  const raw=location.hash.slice(8);
+  history.replaceState(null,'',location.pathname);
+  try{
+    if(raw.length>32768)throw Error();
+    prefill(JSON.parse(decodeURIComponent(raw)));
+  }catch{notice('策略参数无法读取，请从原报告重新导入。',true)}
+}
+async function request(body){
+  if(!service||busy)return;
+  busy=true;controls();
+  $('retry').hidden=true;
+  const action=body.action;
+  notice(action==='list'?'正在读取本机记录…':action==='save'?'正在保存策略…':
+         body.snapshot?'正在核对本地快照…':'正在读取本机富途行情…');
+  let response;
+  try{
+    const raw=JSON.stringify(body);
+    if(new TextEncoder().encode(raw).length>4*1024*1024)throw Error('too_large');
+    const res=await fetch('api',{method:'POST',headers:{'Content-Type':'application/json','X-EdgeLab':'desk'},
+      body:raw,credentials:'same-origin',cache:'no-store',redirect:'error',mode:'same-origin'});
+    if(!res.ok)throw Error('offline');
+    response=await res.json();
+    if(response.error)throw Error(response.error);
+    if(action!=='list'&&!response.id)throw Error('invalid_request');
+    applyList(response,response.id);
+  }catch(err){
+    const reason=errorText(errors.has(err.message)?err.message:'offline');
+    const kept=action==='refresh'&&current?.history.length?' 仍显示上次保存的报价。':'';
+    notice(reason+kept,true);
+    $('retry').hidden=!(action==='list'||['strategy_changed','offline','not_found'].includes(err.message)||err instanceof TypeError);
+    return;
+  }finally{busy=false;controls()}
+  if(action==='list'){
+    if(!items.length)edit();
+    preset();
+  }else{
+    const title=action==='save'?(body.id?'名称已更新。':'策略已保存，尚未查询行情。'):
+      response.unchanged?'行情与上次相同，没有新增记录。':'试算完成，已追加记录。';
+    notice(title+(response.warning?' 离线页面未能更新，当前显示本机服务内的记录。':''),!!response.warning);
+  }
+}
+async function readFile(file,limit){
+  if(!file||!file.size||file.size>limit)throw Error('too_large');
+  return JSON.parse(await file.text());
+}
+function snapshotShape(q){
+  const fields=['symbol','currency','access','source','spot','spot_time','quotes'];
+  const leg=['symbol','expiry','kind','strike','multiplier','bid','ask','bid_size','ask_size','stamp'];
+  if(!exact(q,fields,['excluded_contracts'])||!Array.isArray(q.quotes)||!q.quotes.length)return false;
+  if(!q.quotes.every(r=>exact(r,leg,['code','iv']) && Object.values(r).every(v=>v===null||['string','number'].includes(typeof v))))return false;
+  return q.symbol===current.spec.symbol && q.currency==='USD' && numeric(q.spot) &&
+    typeof q.spot_time==='string' && typeof q.source==='string' && /^[A-Za-z][A-Za-z0-9._-]{0,39}$/.test(q.source) &&
+    ['public','private','member'].includes(q.access) &&
+    (q.excluded_contracts==null||Number.isInteger(q.excluded_contracts));
+}
+$('create').onclick=()=>edit();
+$('edit').onclick=()=>edit(current.spec,true);
+$('cancel').onclick=()=>select(current||items[0]);
+$('mobileList').onchange=()=>{const it=items.find(x=>x.id===$('mobileList').value);if(it)select(it)};
+$('retry').onclick=()=>{if(discard())request({action:'list'})};
+$('editor').oninput=()=>{dirty=true;formAction()};
+$('editor').onsubmit=e=>{
+  e.preventDefault();
+  if(!service||!editing||busy)return;
+  const spec=formSpec(),problem=validate(spec);
+  if(problem){notice(problem,true);return}
+  const id=formAction();
+  if(!$('save').disabled)request({action:'save',spec,id});
+};
+$('loadPreset').onclick=()=>$('presetFile').click();
+$('presetFile').onchange=async()=>{
+  const file=$('presetFile').files[0];$('presetFile').value='';
+  if(!file||!service||busy)return;
+  busy=true;controls();
+  let obj;
+  try{obj=await readFile(file,32768)}
+  catch(e){notice(e.message==='too_large'?errorText(e.message):'无法读取策略 JSON，请使用报告导出的文件。',true);return}
+  finally{busy=false;controls()}
+  prefill(obj);
+};
+$('refresh').onclick=()=>{
+  if(current&&futu&&!editing&&!expired())request({action:'refresh',id:current.id});
+  else controls();
+};
+$('snapshot').onchange=controls;
+$('applySnapshot').onclick=async()=>{
+  if(!service||busy||!current||editing||!$('snapshot').files.length)return;
+  busy=true;controls();
+  let snapshot;
+  try{
+    snapshot=await readFile($('snapshot').files[0],4*1024*1024);
+    if(!snapshotShape(snapshot))throw Error('invalid_snapshot');
+  }catch(e){
+    notice(errorText(e.message==='too_large'?'too_large':'invalid_snapshot')+(current.history.length?' 仍显示上次保存的报价。':''),true);
+    return;
+  }finally{busy=false;controls()}
+  request({action:'refresh',id:current.id,snapshot});
+};
+if(service){
+  request({action:'list'});
+}else{
+  try{
+    if(location.protocol!=='file:'||!$('offline'))throw Error();
+    applyList(JSON.parse($('offline').textContent),null);
+    if(!items.length)notice('还没有本地策略。'+readonly);
+  }catch{controls();notice(readonly,true)}
+}
+</script>
+</body>
+</html>

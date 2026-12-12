@@ -1,0 +1,542 @@
+<!doctype html>
+<!-- EdgeLab B01 report v1 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__SCRIPT_HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>牛市看涨价差 · EdgeLab</title>
+<style>
+:root{--ink:#1c302b;--soft:#576c65;--green:#145849;--warm:#a15734;--paper:#fcfcf9;--line:#d5dfd9;--tint:#edf3ee}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1200px;margin:auto;padding:0 44px 50px}
+header,.row,.fields,.pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{min-height:76px;border-bottom:1px solid var(--ink);font-size:13px;color:var(--soft)}
+header div{display:flex;align-items:center}header b{display:flex;align-items:center;gap:11px;color:var(--ink);font:600 23px Georgia,serif;letter-spacing:-.85px}header svg{color:var(--green)}
+header span{margin-left:17px}
+h1,h2,p{margin:0}h1{margin:32px 0 7px;font:600 clamp(27px,4vw,40px)/1.3 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:2px}
+h2{font-size:21px;line-height:1.5}
+p{margin-top:8px;overflow-wrap:anywhere}
+.note,label,footer,.pager{color:var(--soft);font-size:13px;line-height:1.6}
+section{margin-top:25px;padding-top:18px;border-top:1px solid var(--line)}
+.warm{color:var(--warm)}.green{color:var(--green)}
+input,button,select{font:inherit;font-size:14px;line-height:1.5;padding:7px 9px;background:white;color:var(--ink);border:1px solid #bbc9bf;border-radius:5px;max-width:100%}
+button,select{cursor:pointer}
+input,select{display:block;width:100%;margin-top:4px;font-variant-numeric:tabular-nums}
+button{background:transparent;color:var(--green);font-size:13px}
+button:hover:enabled,button[aria-pressed=true]{background:var(--green);color:white}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.fields{align-items:end;margin:14px 0 8px}
+label{flex:1;min-width:136px}
+label.tick{display:flex;align-items:center;gap:6px;min-height:38px;flex:none;min-width:0}
+.tick input{width:auto;margin:0;accent-color:var(--green)}
+.scroll{overflow-x:auto;margin:12px 0 7px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:12px;font-weight:550;color:var(--soft);background:#f1f4ef}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover,tbody tr.chosen{background:var(--tint)}
+td button{font-weight:600;min-width:104px;padding:4px 8px;font-size:14px}
+.pager{justify-content:flex-end;gap:8px}
+.pager button{padding:3px 9px}
+#bookNote{margin-bottom:14px}
+#details{scroll-margin-top:10px}
+#selection{font-size:16px;font-weight:600;color:var(--green)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+#pin{color:white;background:var(--green);border-color:var(--green)}
+#pin:hover:enabled{background:#103c33}
+#portable{padding:11px 15px;background:var(--tint);margin-top:10px}
+#portable p{margin:0}
+#portable details{margin-top:6px}
+#presetJson{display:block;width:100%;margin-top:7px;resize:vertical;font:13px/1.6 monospace;color:var(--ink);border:1px solid var(--line);padding:8px}
+#budgetLine{border-left:3px solid currentColor;padding:3px 0 3px 12px;margin-top:16px;font-size:14px}
+.chart{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:30px;margin-top:15px}
+.chart svg{width:100%;height:auto;font-size:13px;fill:var(--soft);overflow:visible}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:0}
+dl div{border-top:1px solid var(--line);padding-top:9px}
+dt{color:var(--soft);font-size:13px}
+dd{margin:2px 0 0;font-size:clamp(19px,2.3vw,24px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+details{margin-top:18px}
+summary{cursor:pointer;color:var(--green);font-weight:600}
+footer{padding-top:18px;border-top:1px solid var(--line);margin-top:30px}
+[hidden]{display:none!important}
+@media(max-width:700px){
+ main{padding:0 16px 26px}header{gap:4px;padding:12px 0}header span{margin-left:6px}header b{font-size:20px}
+ .chart{grid-template-columns:1fr;gap:8px}label{min-width:43%}.fields{gap:8px}
+ th,td{padding:8px 7px}table{font-size:13px}
+ h1{margin-top:18px}section{margin-top:20px}.row{gap:5px}
+ td button{min-width:auto}th:first-child,td:first-child{position:sticky;left:0;background:var(--paper)}
+}
+@media print{
+ main{max-width:none;padding:0}body{background:white}.pager,.actions,#pinHint,#portable{display:none}
+ tr,.chart,dl{break-inside:avoid}.scroll{overflow:visible}td,th,td button{font-size:10px;padding:3px;min-width:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><b><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 2H3v20h18M3 12h12M8 7h11M8 17h8"/></svg>EdgeLab</b><span>期权研究　/　B01</span></div><div id="stamp"></div></header>
+<h1>牛市看涨价差</h1>
+<p id="headline"></p>
+<p class="warm" id="freshness">离线快照。页面不会自动更新，无法据此确认现在的成交价。</p>
+<noscript>请在允许 JavaScript 的本地浏览器中打开。</noscript>
+<section id="examples" hidden>
+<h2>指定组合对照</h2>
+<p class="note" id="exampleNote"></p>
+<div class="scroll"><table>
+<thead><tr><th>标的</th><th>开仓情景</th><th>到期日</th><th>买入 / 卖出</th><th>最大亏损</th><th>保本价</th><th>所需涨跌</th><th>最大盈利</th><th>预算余额</th></tr></thead>
+<tbody id="comparison"></tbody>
+</table></div>
+</section>
+<section>
+<div class="row"><h2>查看同到期组合</h2><span id="count" class="note"></span></div>
+<div class="fields">
+<label>标的<select id="symbol"></select></label>
+<label>到期日 · 美东<select id="expiry"></select></label>
+<label>买入行权价<select id="lower"></select></label>
+<label>卖出行权价<select id="upper"></select></label>
+<label class="tick"><input id="within" type="checkbox" checked>仅预算内</label>
+</div>
+<p class="note" id="basis"></p>
+<div class="scroll" id="tableWrap"><table>
+<thead><tr><th>买入 / 卖出</th><th>每股净付</th><th>最大亏损</th><th>保本价</th><th>所需涨跌</th><th>股价不变损益</th><th>最大盈利</th><th>预算余额</th></tr></thead>
+<tbody id="pairs"></tbody>
+</table></div>
+<div class="pager" id="pager"><span id="range"></span><button id="prev">上一页</button><button id="next">下一页</button></div>
+<p class="note" id="hint"></p>
+</section>
+<section id="details" hidden>
+<div class="row"><h2>单笔试算</h2><span id="selection"></span>
+<div class="actions"><button id="reset">恢复快照参数</button><button type="button" id="pin" aria-describedby="pinHint">固定这组策略</button></div></div>
+<p class="note" id="pinHint" aria-live="polite"></p>
+<div id="portable" hidden>
+<p class="note" id="pinStatus" role="status"></p>
+<details><summary>查看或复制策略参数</summary>
+<textarea id="presetJson" aria-label="策略参数 JSON" readonly spellcheck="false" rows="6"></textarea></details>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>合约</th><th>买价 × 张数</th><th>卖价 × 张数</th><th>年化 IV</th><th>更新时间 · 美东</th></tr></thead>
+<tbody id="book"></tbody>
+</table></div>
+<p class="note" id="bookNote"></p>
+<div class="fields">
+<label>开仓情景 · 美东<select id="entry"></select></label>
+<label>参考股价（美元）<input type="number" id="spot" min="0.01" step="0.01"></label>
+<label>每股净付（美元）<input type="number" id="debit" min="0.01" step="0.01"></label>
+<label>整组费用（美元）<input type="number" id="fee" min="0" step="0.01" placeholder="未知，暂未扣"></label>
+<label>假设到期价（美元）<input type="number" id="target" min="0" step="0.0001" placeholder="默认参考股价"></label>
+</div>
+<p class="note">此处编辑只影响单笔试算，切换组合后还原。开仓日仅用于历史窗口，无法推算未来权利金。</p>
+<p id="budgetLine" role="status"></p>
+<div id="valid">
+<div class="chart">
+<svg viewBox="0 0 470 208" role="img" aria-label="到期损益随股价变化。虚线表示盈亏平衡，圆点表示当前情景。">
+<text x="10" y="16">到期净损益（美元）</text>
+<path id="negative" fill="#f5e7de"></path><path id="positive" fill="#e1eee6"></path>
+<path id="zero" stroke="#95a79e" stroke-dasharray="4 4"></path>
+<text id="origin" x="12">0</text>
+<path id="loss" stroke="#a15734" stroke-width="3" fill="none"></path>
+<path id="gain" stroke="#145849" stroke-width="3" fill="none"></path>
+<circle id="dot" r="5" stroke="white" stroke-width="1.5" fill="#243e4c"></circle>
+<text id="buy" y="181" text-anchor="middle"></text><text id="sell" y="181" text-anchor="middle"></text>
+<text x="460" y="203" text-anchor="end">到期股价 →</text>
+</svg>
+<dl><div><dt>最大亏损</dt><dd class="warm" id="maxLoss"></dd></div>
+<div><dt>最大盈利</dt><dd class="green" id="maxProfit"></dd></div>
+<div><dt id="required"></dt><dd id="be"></dd></div>
+<div><dt id="targetLabel"></dt><dd id="pl"></dd></div></dl>
+</div>
+<p id="exposure"></p>
+<div class="scroll" id="shocksWrap"><table>
+<thead><tr><th>到期涨跌幅</th><th>到期股价</th><th>整组损益</th></tr></thead><tbody id="shocks"></tbody>
+</table></div>
+<details open><summary>同期限的历史股价变化</summary>
+<p id="historyNote" class="note"></p>
+<div class="scroll" id="historyWrap"><table>
+<thead><tr><th>窗口起点</th><th>样本数</th><th>不高于买腿</th><th>高于保本价</th><th>达到卖腿封顶价</th></tr></thead>
+<tbody id="history"></tbody>
+</table></div>
+<p class="note" id="historyCaveat">将每段收盘变化套到参考价，最后一列包含在高于保本价的次数中。窗口重叠，未重放历史期权报价、成交与盘中路径，不能当作策略胜率。</p>
+</details>
+</div>
+</section>
+<section>
+<h2>报价覆盖与边界</h2>
+<div class="scroll"><table>
+<thead><tr><th>标的</th><th>提交合约</th><th>非当日</th><th>缺报价</th><th>倒挂</th><th>数量不足</th><th>其他异常</th><th>预算内组合</th></tr></thead>
+<tbody id="coverage"></tbody>
+</table></div>
+<p class="note" id="sources"></p>
+<p class="note">仅对输入的标准看涨合约配对。买入低行权价用卖价，卖出高行权价用买价。两腿同到期，净付须为正且计入已知费用后小于价宽。不同到期日的损益不能直接相加。</p>
+<p class="note">到期损益基于完整的两腿，不计税金、融资及额外滑点。若卖腿提前被指派，买腿不会自动完成交割。分腿成交、行权差异或到期后留股可能产生额外损失。</p>
+</section>
+<footer>EdgeLab　/　私人研究副本，包含本地行情。试算不改写原报告，页面没有交易功能。</footer>
+</main>
+<script type="application/json" id="report">__REPORT_JSON__</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const data = JSON.parse($('report').textContent);
+const tickers = Object.keys(data.symbols);
+const cents = x => Math.round(x * 100);
+const budget = cents(data.budget), fees = cents(data.fees || 0);
+const cash = x => (x < 0 ? '−' : '') + '$' + Math.abs(x).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const decimal = (x,n=4) => '$' + x.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:n});
+const signed = x => (x > 0 ? '+' : '') + cash(x);
+const pct = x => (x > 0 ? '+' : '') + x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) + '%';
+const vol = x => x == null ? '缺数据' : x.toFixed(2) + '%';
+const text = (id, value) => { $(id).textContent = value; };
+const feeNote = data.fees == null ? '费用未知，暂按费前计算' : '整组已计费用 ' + cash(data.fees);
+const byName = () => data.symbols[$('symbol').value];
+const chain = () => byName().chains[$('expiry').value] || [];
+let active = null, page = 0, todayET = '';
+const size = 6;
+
+function row(id, values) {
+  const tr = document.createElement('tr');
+  for (const v of values) {
+    const td = document.createElement('td');
+    if (v instanceof Node) td.append(v);
+    else td.textContent = v;
+    tr.append(td);
+  }
+  $(id).append(tr);
+  return tr;
+}
+function menu(id, list, choice, label=String) {
+  const node = $(id);
+  node.replaceChildren(...list.map(x => new Option(label(x), x)));
+  if (list.includes(choice)) node.value = choice;
+  node.disabled = list.length < 2;
+}
+function pairButton(name, expiry, low, high, entry) {
+  const b = document.createElement('button');
+  b.textContent = low/100 + ' / ' + high/100;
+  b.setAttribute('aria-pressed', String(Boolean(active && active.name === name && active.expiry === expiry
+    && active.a[0] === low && active.b[0] === high && (!entry || $('entry').value === entry))));
+  b.onclick = () => {
+    if (entry) selectDay(name, expiry);
+    openPair(low, high, entry);
+    $('details').scrollIntoView({block:'start'});
+  };
+  return b;
+}
+function examples() {
+  $('comparison').replaceChildren();
+  const reasons = {invalid_debit:'净付非正', no_profit:'无正收益空间', quote_unavailable:'两腿报价不全'};
+  for (const name of tickers) {
+    for (const r of data.symbols[name].examples) {
+      const cells = [name, r.entry, r.expiry];
+      if (r.reason) {
+        const tr = row('comparison', [...cells, r.strikes.join(' / '), reasons[r.reason] || '缺少数据']);
+        tr.lastChild.colSpan = 5;
+      } else {
+        const btn = pairButton(name, r.expiry, cents(r.strikes[0]), cents(r.strikes[1]), r.entry);
+        row('comparison', [...cells, btn, cash(r.loss), decimal(r.be), pct(r.need), cash(r.profit), cash(r.left)]);
+      }
+    }
+  }
+  $('examples').hidden = !$('comparison').childElementCount;
+  text('exampleNote', feeNote + '。表内使用原始快照，点击行权价可在下方更换价格。');
+}
+function selectDay(name, expiry) {
+  $('symbol').value = name;
+  const d = byName();
+  menu('expiry', Object.keys(d.chains), expiry);
+  const keys = chain().map(q => q[0]);
+  menu('lower', ['', ...keys.slice(0,-1)], '', x => x ? x/100 : '全部');
+  chooseUpper();
+}
+function chooseUpper() {
+  const min = +$('lower').value;
+  menu('upper', ['', ...chain().slice(1).map(r => r[0]).filter(k => k > min)], '', x => x ? x/100 : '全部');
+  clearPair();
+}
+function clearPair() {
+  active = null;
+  $('details').hidden = true;
+  page = 0;
+  drawPairs();
+  examples();
+}
+function drawPairs() {
+  const d = byName(), q = chain(), e = $('expiry').value;
+  const low = +$('lower').value, high = +$('upper').value, only = $('within').checked;
+  const start = page * size;
+  let count = 0;
+  $('pairs').replaceChildren();
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i], k = a[0];
+    if (low && low !== k) continue;
+    for (let j = i+1; j < q.length; j++) {
+      const b = q[j], l = b[0];
+      if (high && high !== l) continue;
+      const debit = a[2] - b[1], cost = debit*100 + fees, width = (l-k)*100;
+      if (debit <= 0 || cost >= width || (only && cost > budget)) continue;
+      count++;
+      if (count <= start || count > start+size) continue;
+      const btn = pairButton($('symbol').value, e, k, l);
+      const flat = Math.min(Math.max(d.price-k, 0), l-k) - cost/100;
+      const tr = row('pairs', [btn, cash(debit/100), cash(cost/100), decimal((k*100+cost)/10000),
+        pct((k*100+cost-d.price*100)/d.price), signed(flat), cash((width-cost)/100), cash((budget-cost)/100)]);
+      if (btn.getAttribute('aria-pressed') === 'true') tr.className = 'chosen';
+      if (cost > budget) tr.lastChild.className = 'warm';
+    }
+  }
+  text('count', !e ? '没有可用到期日' : '当期预算内 ' + (d.n[e] || 0).toLocaleString() + ' 组');
+  text('basis', (e && e < todayET ? '该到期日已过。' : '') + $('symbol').value + ' 参考价 ' + cash(d.price/100) + '，更新于美东 ' + d.time
+       + '。' + feeNote + '。按行权价从低到高排列，不代表优先级。');
+  $('tableWrap').hidden = !count;
+  $('pager').hidden = count <= size;
+  $('prev').disabled = !page;
+  $('next').disabled = start+size >= count;
+  text('range', (start+1) + '–' + Math.min(start+size, count) + ' / ' + count);
+  text('hint', count ? '点击买入 / 卖出行权价，查看两腿盘口、到期损益和历史窗口。'
+    : q.length < 2 ? '缺少可配对的同到期合约。请检查覆盖范围和被剔除的报价。'
+    : '当前条件下没有符合要求的组合。可更改行权价或预算筛选。');
+}
+function openPair(low, high, entry) {
+  const q = chain(), a = q.find(r => r[0] === low), b = q.find(r => r[0] === high);
+  if (!a || !b) return clearPair();
+  const name = $('symbol').value, expiry = $('expiry').value;
+  active = {name, expiry, a, b, entry:entry || data.entries[0]};
+  $('details').hidden = false;
+  text('selection', (expiry < todayET ? '已过期　' : '') + name + '　' + expiry + '　' + low/100 + ' / ' + high/100 + ' Call');
+  $('book').replaceChildren();
+  [a, b].forEach(([k, bid, ask, nb, na, stamp, iv], i) => {
+    const tr = row('book', [(i ? '卖 ' : '买 ') + k/100 + ' C',
+      cash(bid/100) + ' × ' + nb, cash(ask/100) + ' × ' + na, vol(iv), stamp]);
+    tr.cells[i ? 1 : 2].className = 'green';
+    tr.cells[i ? 1 : 2].style.fontWeight = 'bold';
+  });
+  const gap = (a[2]-a[1] + b[2]-b[1])/2;
+  text('bookNote', '按两腿对手价，整组比中间价多付 ' + cash(gap)
+    + '。更新时间可能不同，盘口数量不保证组合成交。');
+  resetQuote();
+}
+function resetQuote() {
+  const {a,b,expiry,entry} = active;
+  menu('entry', data.entries.filter(d => d <= expiry), entry);
+  $('spot').value = (byName().price/100).toFixed(2);
+  $('debit').value = ((a[2]-b[1])/100).toFixed(2);
+  $('fee').value = data.fees == null ? '' : data.fees.toFixed(2);
+  $('target').value = '';
+  calculate();
+  drawPairs();
+  examples();
+}
+function plot(a, b, cost, target) {
+  // Strike, target and cost are all expressed as USD per 100-share spread.
+  const width = b-a, left = Math.max(0,a-width/2), right = b+width/2;
+  const X = x => 32 + 424*(x-left)/(right-left), Y = v => 157-125*v/width;
+  const y = Y(cost), x = X(a+cost);
+  $('loss').setAttribute('d','M32 157 H'+X(a)+' L'+x+' '+y);
+  $('gain').setAttribute('d','M'+x+' '+y+' L'+X(b)+' 32 H456');
+  $('negative').setAttribute('d','M32 '+y+' V157 H'+X(a)+' L'+x+' '+y+' Z');
+  $('positive').setAttribute('d','M'+x+' '+y+' L'+X(b)+' 32 H456 V'+y+' Z');
+  $('zero').setAttribute('d','M32 '+y+' H456');
+  $('origin').setAttribute('y', y+4);
+  $('buy').setAttribute('x', X(a));
+  $('sell').setAttribute('x', X(b));
+  text('buy', '买 ' + a/100);
+  text('sell', '卖 ' + b/100);
+  $('dot').setAttribute('cx',X(Math.min(right,Math.max(left,target))));
+  $('dot').setAttribute('cy',Y(Math.min(width,Math.max(0,target-a))));
+}
+// Align decimal closes once per symbol so exact equality at a strike is reproducible.
+const scaled = new WeakMap();
+function exactCloses(values) {
+  if (!scaled.has(values)) {
+    const parts = values.map(v => {
+      const [mantissa, power] = String(v).split('e');
+      const [integer, digits=''] = mantissa.split('.');
+      return [BigInt(integer+digits), Number(power || 0)-digits.length];
+    });
+    const unit = parts.reduce((m, p) => Math.min(m,p[1]), 0);
+    scaled.set(values, parts.map(([n,p]) => n * 10n ** BigInt(p-unit)));
+  }
+  return scaled.get(values);
+}
+function showHistory(a, b, cost, spot) {
+  const d = byName();
+  const h = data.h[active.expiry]-data.h[$('entry').value];
+  const hasSample = h > 0 && h < d.past.length;
+  $('historyWrap').hidden = $('historyCaveat').hidden = !hasSample;
+  let note = '按给定交易日历，开仓至到期间隔 ' + h + ' 个交易日。';
+  if (d.past.length) {
+    note += d.history_source + '　' + d.first + ' 至 ' + d.last + (d.basis === 'adj_close' ? ' 复权收盘。' : ' 收盘。');
+    note += '20 日 / 60 日年化历史波动率 ' + d.hv.map(vol).join(' / ') + '。';
+  }
+  if (!hasSample) {
+    text('historyNote', note + (h === 0 ? '日线无法估计当日盘中变动。'
+      : d.past.length ? '历史收盘样本不足。' : '未提供历史日线，无法计算历史波动率和分布。'));
+    return;
+  }
+  if (d.reg.slice(0,-h).every(v => v === -2)) note += '起点指数缺失，未按波动环境分组。';
+  text('historyNote', note);
+  const groups = new Map([['all','全部'],[-1,'VIX < VIX3M'],[1,'VIX > VIX3M'],[0,'两者相同'],[-2,'缺少同日指数']]);
+  const rows = new Map(Array.from(groups.keys(), k => [k, [0,0,0,0]]));
+  const closes = exactCloses(d.past);
+  const s = BigInt(spot*100), lo = BigInt(a*100), hi = BigInt(b*100), be = BigInt(a*100+cost);
+  for (let i=0; i+h<closes.length; i++) {
+    const v = s*closes[i+h], base = closes[i];
+    for (const group of ['all', d.reg[i]]) {
+      const r = rows.get(group);
+      r[0]++;
+      r[1] += v <= lo*base;
+      r[2] += v > be*base;
+      r[3] += v >= hi*base;
+    }
+  }
+  $('history').replaceChildren();
+  for (const [key, label] of groups) {
+    const [n, ...counts] = rows.get(key);
+    if (n && (key !== -2 || n !== rows.get('all')[0])) row('history', [label, n, ...counts.map(v => v + ' · ' + (100*v/n).toFixed(1) + '%')]);
+  }
+}
+function showShocks(a, b, cost, spot) {
+  $('shocksWrap').hidden = data.shocks.length === 0;
+  $('shocks').replaceChildren();
+  for (const shift of data.shocks) {
+    const p = spot*(10000+cents(shift));
+    const v = Math.min((b-a)*10000, Math.max(0,p-a*10000)) - cost*100;
+    const result = Math.sign(v)*Math.round(Math.abs(v)/100)/100;
+    row('shocks', [pct(shift), decimal(p/1000000,6), signed(result)]);
+  }
+}
+function read(id, fallback) {
+  const input = $(id);
+  if (!input.validity.valid) return NaN;
+  if (!input.value) return fallback;
+  const n = Number(input.value);
+  const amount = Math.round(n*(id === 'target' ? 10000 : 100));
+  return Number.isSafeInteger(amount) && n <= 1000000 ? amount : NaN;
+}
+// Restrict handoff to the sibling desk served by EdgeLab on this loopback origin.
+function localDesk(url) {
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port ||
+      url.username || url.password ||
+      !/^\/[A-Za-z0-9_-]{43}\/reports\/b01-[A-Za-z0-9_-]{1,140}\.html$/.test(url.pathname)) return null;
+  return new URL('../desk',url.href);
+}
+function preset(pair, budget, fee, shifts) {
+  const {name:symbol, expiry, a, b} = pair;
+  const strikes = [a[0]/100, b[0]/100];
+  if (!/^[A-Z]{1,6}$/.test(symbol) || !/^\d{4}-\d{2}-\d{2}$/.test(expiry) ||
+      !Number.isFinite(budget) || budget <= 0 ||
+      (fee !== null && (!Number.isSafeInteger(fee) || fee < 0))) return null;
+  return {name:symbol + ' ' + expiry + ' ' + strikes.join('-'), symbol, expiry, strikes, budget,
+          fees:fee === null ? null : fee/100, shocks:shifts.slice()};
+}
+function pin() {
+  if (!active) return;
+  const spec = preset(active, data.budget, read('fee',null), data.shocks);
+  if (!spec) {
+    text('pinHint','请检查所选合约和费用。费用可留空，或填写非负美元金额，最多两位小数。');
+    return;
+  }
+  const desk = localDesk(location);
+  if (desk) {
+    desk.hash = 'preset=' + encodeURIComponent(JSON.stringify(spec));
+    location.assign(desk.href);
+    return;
+  }
+  // An offline report cannot write to the strategy library or refresh quotes.
+  const payload = JSON.stringify(spec,null,2);
+  $('presetJson').value = payload;
+  $('portable').hidden = false;
+  text('pinStatus','请在投研手记的「策略工作台」选择「导入策略文件」，核对后保存并刷新。若未下载，可复制下方参数另存为 .json 文件。');
+  if (typeof URL.createObjectURL !== 'function') return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+  link.download = 'b01-' + spec.symbol + '-' + spec.expiry + '-' + spec.strikes.join('-') + '.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+}
+function calculate() {
+  $('portable').hidden = true;
+  $('presetJson').value = '';
+  text('pinHint', (localDesk(location) ? '在策略工作台确认保存并刷新。' : '离线固定会导出 JSON，需到投研手记的策略工作台导入。')
+    + '只带合约、预算、整组费用和涨跌幅，不带报价或账户。');
+  const a = active.a[0], b = active.b[0], s = read('spot'), debit = read('debit');
+  const fee = read('fee',0), cost = debit*100+fee, target = read('target',s*100);
+  const width = (b-a)*100, rest = budget-cost;
+  $('valid').hidden = true;
+  $('budgetLine').className = 'warm';
+  if (![s,debit,fee,target].every(Number.isFinite) || s <= 0 || debit <= 0 || fee < 0 || target < 0) {
+    text('budgetLine', '请核对金额。参考价与净付须为正，费用和到期价不能为负。到期价可填四位小数，其他金额最多两位。');
+    return;
+  }
+  const prefix = $('fee').value === '' ? '未计费。' : '已扣费。';
+  const balance = rest < 0 ? '超出预算 ' + cash(-rest/100) : '预算剩余 ' + cash(rest/100);
+  if (cost >= width) {
+    text('budgetLine', prefix + balance + '。总成本达到或超过价宽，已无正收益空间。最大亏损 ' + cash(cost/100) + '。');
+    return;
+  }
+  $('valid').hidden = false;
+  $('budgetLine').className = rest < 0 ? 'warm' : 'green';
+  text('budgetLine', prefix + balance + '。总成本占价宽 ' + (100*cost/width).toFixed(1) + '%。');
+  text('maxLoss',cash(cost/100));
+  text('maxProfit',cash((width-cost)/100));
+  text('required','保本价 · ' + pct((a*100+cost-s*100)/s));
+  text('be',decimal((a*100+cost)/10000));
+  text('targetLabel','到期价 ' + decimal(target/10000) + ' 时');
+  const pnl = Math.min(width, Math.max(target-a*100,0))-cost;
+  text('pl', signed(pnl/100));
+  $('pl').className = pnl < 0 ? 'warm' : 'green';
+  text('exposure','到期价达到 ' + cash(b/100) + ' 后盈利封顶。若仅买腿行权，接收 100 股需要 '
+       + cash(a) + '。交割资金与理论最大亏损分开核对。');
+  plot(a,b,cost/100,target/100);
+  showShocks(a,b,cost,s);
+  showHistory(a,b,cost,s);
+}
+
+function start() {
+  const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts();
+  todayET = ['year','month','day'].map(key => parts.find(p => p.type === key).value).join('-');
+  text('stamp','美东 ' + data.as_of + '　/　离线快照');
+  text('headline', '开仓区间 ' + data.entries[0] + ' 至 ' + data.entries[data.entries.length-1]
+    + '。每笔一组，合约乘数 100，单笔亏损预算 ' + cash(data.budget) + '。');
+  const warning = todayET > data.expiry_end ? '所查合约已过期。'
+    : todayET > data.as_of ? '快照已过时。' : todayET < data.as_of ? '快照日期晚于本地时钟，请核实。' : '同日参考快照。';
+  const synthetic = tickers.filter(name => data.symbols[name].source === 'synthetic');
+  text('freshness',(synthetic.length ? synthetic.join('、') + ' 使用虚构演示数据。' : '') +
+       warning + '两腿与标的可能不同步，无法确认实际成交价。');
+  let first = null;
+  const sources = [];
+  for (const name of tickers) {
+    const d = data.symbols[name], c = d.cut;
+    row('coverage',[name,d.total,c.otherday,c.null,c.cross,c.depth,c.invalid,Object.values(d.n).reduce((a,b) => a+b,0)]);
+    const access = {private:'私人', public:'公开', member:'会员'}[d.access];
+    sources.push(name + '　' + d.source + '（' + access + '）');
+    const sample = d.examples.find(r => !r.reason);
+    if (!first && sample) first = {name, ...sample};
+  }
+  const index = data.vix != null && data.v3 != null
+    ? '同日 VIX ' + data.vix + '，VIX3M ' + data.v3 + '。' : '缺少快照当日完整的 VIX 与 VIX3M 数据。';
+  text('sources',sources.join('，') + '。查询到期范围 ' + data.expiry_start + ' 至 ' + data.expiry_end + '。'
+      + index + '窗口扣除周末及已提供的休市日（' + (data.holidays.join('、') || '未列出') + '）。');
+  menu('symbol',tickers);
+  if (first) {
+    selectDay(first.name, first.expiry);
+    openPair(cents(first.strikes[0]),cents(first.strikes[1]),first.entry);
+  } else selectDay(tickers[0]);
+}
+$('symbol').onchange = () => selectDay($('symbol').value,$('expiry').value);
+$('expiry').onchange = () => selectDay($('symbol').value,$('expiry').value);
+$('lower').onchange = chooseUpper;
+$('upper').onchange = $('within').onchange = clearPair;
+$('prev').onclick = () => { page--; drawPairs(); };
+$('next').onclick = () => { page++; drawPairs(); };
+$('entry').onchange = () => { calculate(); examples(); };
+$('reset').onclick = resetQuote;
+$('pin').onclick = pin;
+for (const id of ['spot','debit','fee','target']) $(id).oninput = calculate;
+start();
+</script>
+</body>
+</html>

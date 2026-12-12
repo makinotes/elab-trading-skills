@@ -26,10 +26,10 @@
 | A06 | 车轮 | Wheel | 卖 Put → 被行权接货 → 卖 Call，循环 | 已上线 |
 | A07 | 领口 | Collar | 持有现货，买 Put + 卖 Call | 已上线 |
 | A08 | LEAPS 替代现货 | LEAPS Call | 用长期深度实值 Call 替代持股 | 已上线 |
-| A09 | 合成现货 | Synthetic Long Stock / 合成多头 | 同到期同行权价买 Call、卖 Put，数量相等 | 开发版可用 |
+| A09 | 合成现货 | Synthetic Long Stock / 合成多头 | 同到期同行权价买 Call、卖 Put，数量相等 | 已上线 |
 | A10 | 鳄鱼嘴 | — | 深度实值与平值期权组合的现货替代 | 变体 → A08 |
-| A11 | 单独买 Put | Long Put | 没有持股，买入一份看跌期权 | 开发版可用 |
-| A12 | 裸卖 Call | Naked Call / Uncovered Call | 无覆盖卖出看涨，仅识别敞口与风险 | 开发版可用 |
+| A11 | 单独买 Put | Long Put | 没有持股，买入一份看跌期权 | 已上线 |
+| A12 | 裸卖 Call | Naked Call / Uncovered Call | 无覆盖卖出看涨，仅识别敞口与风险 | 已上线 |
 
 ## B 垂直价差与比例价差
 
@@ -39,7 +39,7 @@
 | B02 | 牛市认沽价差 | Bull Put Spread、BPS、牛差 | 卖高行权价 Put、买低行权价 Put，净收权利金 | 已上线 |
 | B03 | 熊市认购价差 | Bear Call Spread | 卖低行权价 Call、买高行权价 Call，净收权利金 | 已上线 |
 | B04 | 熊市认沽价差 | Bear Put Spread | 买高行权价 Put、卖低行权价 Put，净付权利金 | 已上线 |
-| B05 | 比例价差 | Call Ratio Spread / 比率价差 | 同到期买低 Call 一张、卖高 Call 两张，风险识别 | 开发版可用 |
+| B05 | 比例价差 | Call Ratio Spread / 比率价差 | 同到期买低 Call 一张、卖高 Call 两张，风险识别 | 已上线 |
 | B06 | 反比例价差 | Backspread | 卖 1 买多 | 已上线 |
 
 ## C 波动率与中性策略
