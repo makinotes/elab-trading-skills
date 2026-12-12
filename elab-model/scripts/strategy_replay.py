@@ -122,7 +122,14 @@ def project(case, prices, windows, days, horizon, show_all, spot, earnings, grou
         result["above_short_at_loss"] = sum(p > case["strikes"][-1] and r["total"] < 0
                                             for p, r in zip(prices, rows))
     if case["id"] == "A09":
-        result["physical_put_cash_if_assigned"] = case["strikes"][0]*case["contracts"]*case["multiplier"]
+        units = case["contracts"] * case["multiplier"]
+        strike = case["strikes"][0]
+        cash = (case["premiums"][1] - case["premiums"][0]) * units - result["fees"]
+        result["physical_put_cash_if_assigned"] = strike * units
+        result["stock_comparison"] = dict(
+            units=units, reference_cost=spot, synthetic_unit_cost=round(strike-cash/units, 10),
+            pl_minus_stock=round((spot-strike)*units + cash, 6))
+        result["warnings"].append("持股基准按参考价买入等量股票且不另计股票费用。价差为合成组合损益减持股损益，未计分红与融资。")
     if groups:
         result["by_start"] = {}
         for label in sorted(set(groups)):

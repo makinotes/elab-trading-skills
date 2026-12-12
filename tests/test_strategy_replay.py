@@ -49,6 +49,18 @@ class Replay(unittest.TestCase):
             self.assertIsNone(row["min_pl"])
             self.assertIsNotNone(row["worst_observed"]["total"])
 
+    def test_stock_comparison(self):
+        for price, quotes, fees in [(105, [3, 7], 6), (100, [6, 4], 4), (98, [3, 7], 8)]:
+            case = dict(LONG, premiums=quotes, fees=fees, multiplier=50, contracts=3)
+            result = sr.replay(dict(sample(), spot=price, cases=[case]))["cases"][0]
+            comparison = result["stock_comparison"]
+            self.assertEqual(comparison["units"], 150)
+            for w in result["windows"]:
+                stock = (w["price"] - price)*150
+                self.assertAlmostEqual(w["total"]-stock, comparison["pl_minus_stock"], places=5)
+                self.assertAlmostEqual((w["price"]-comparison["synthetic_unit_cost"])*150,
+                                       w["total"], places=5)
+
     def test_boundaries(self):
         for values, level, count in [([100, 115], 115, 1), ([100, 115, 113], 115, 0),
                                      ([110.03, 110], 110, 1)]:

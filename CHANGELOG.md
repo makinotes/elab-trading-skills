@@ -2,6 +2,10 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.13.1：合成现货的持股对照（开发版）
+
+- elab 0.6.20、elab-model 0.8.1、elab-strategy 0.4.1 在重放中列出合成多头与参考价买入等量股票的整笔净损益差，单列费用、股息和融资口径。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.13.0：四种到期结构和历史压力测算（开发版）
 
 - elab-strategy 0.4.0 增加单独买 Put、裸卖 Call 风险、合成现货和看涨比例价差。共 37 张独立卡与两个变体。

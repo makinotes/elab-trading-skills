@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.4.0"
+  version: "0.4.1"
   last_updated: "2026-12-12"
   visibility: "public"
   requires: '["references/index.md", "elab-model/scripts/strategy_replay.py", "elab-model/references/strategy-replay.md", "elab-research/scripts/strategy_context.py（自研快照）", "elab-model/scripts/scenario.py", "elab-model/scripts/strategy_cases.py", "elab-model/references/strategy-cases.md", "elab-model/scripts/price_windows.py", "elab-model/references/price-windows.md", "references/price-evidence.md", "references/cards/*.md", "references/books.md（期权书单）", "elab-model/scripts/vol_regime.py（波动率分档卡）", "elab-model/scripts/strike_history.py（行权价被跌破的历史频率）", "elab-research/scripts/iv_metrics.py（IV 分位）", "elab-options（单子核对与规则文件）", "_shared/schema.md", "elab-research/references/tool-registry.md（行情与 VIX 数据源）", "_shared/broker-connectors.md（可选：指定券商数据时）"]'
@@ -31,7 +31,7 @@ metadata:
 一个会话只出一次，只出这一行，不展开、不加欢迎语；用户说不要就不再出。完整署名规范见 `_shared/credit.md`。用户要求纯 JSON、严格输出结构或关闭署名时省略回显。
 <!-- /credit:startup -->
 
-要求用已有历史、缓存或自研数据重放时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)。给出序列就直接调用 `strategy_replay.py`，没有序列时按指定来源和 §四取数。先列扣费结果、样本区间与理论风险，再列缺项和对结论的影响。不以卡内算例或指数样本代替目标标的。单买 Put 先确认无股，裸卖 Call 只核查风险，合成多头核对同价，比例价差先辨清买卖数量。
+要求用已有历史、缓存或自研数据重放时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)。给出序列就直接调用 `strategy_replay.py`，没有序列时按指定来源和 §四取数。先列扣费结果、样本区间与理论风险，再列缺项和对结论的影响。不以卡内算例或指数样本代替目标标的。单买 Put 先确认无股，裸卖 Call 只核查风险，合成多头核对同价并列出相对持股的净损益差，比例价差先辨清买卖数量。
 
 仅按用户给定的假设情景算数时，按 [入口的题设计算](../elab/SKILL.md#题设计算) 直接执行 `elab-model/scripts/scenario.py`。不补造日期、来源、报价或账户。真实单据、规则和需要取数的任务沿用下文。
 

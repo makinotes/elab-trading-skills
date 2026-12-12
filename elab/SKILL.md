@@ -10,7 +10,7 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.19"
+  version: "0.6.20"
   last_updated: "2026-12-12"
   visibility: "public"
   requires: '["references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
@@ -39,7 +39,7 @@ metadata:
 
 - 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
 - 用户要存档、接续、补记或更正时优先走状态流程。仅保存直接读 `elab-save/SKILL.md`。接续先读 `elab-restore/SKILL.md`，用同一项目与状态根核实历史。核对已提供的成交、撤单、个人上限或规则变化时交给 `elab-trade/SKILL.md` 的股数核对与交易一致性章节。用户只核对时只读。只把已知明细交给计算工具，不猜日期、状态和规则。
-- 按历史序列重放、以本机缓存或自研数据检验到期损益时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)，执行 `strategy_replay.py`。题中已给序列就直接用，不联网。另有指定结算价时再按下节计算。实际数据按来源权限处理。
+- 按历史序列重放、以本机缓存或自研数据检验到期损益时，先读 [历史冲击说明](../elab-model/references/strategy-replay.md)，执行 `strategy_replay.py`。题中已给序列就直接用，不联网。合成多头应分开说明价格敞口与含费净损益，报出相对参考价买股的成本差。另有指定结算价时再按下节计算。实际数据按来源权限处理。
 - 只要求核算题设中的已知数值、虚构或假设情景时，直接按下节调用 `elab-model`。不需要连接账户或读取存档。若含外部材料，先执行上面的数据边界。
 - 用户要研究、查卡、解释策略依据、检查真实单据、保证金、实时行情或使用账户时，读[完整路由表](references/routing.md)并执行对应 Skill。券商选择和接入先读 `_shared/broker-connectors.md`，只读连接不授权安装、下单或交易。
 - 用户问该不该买卖、要求保证收益时，交给 `elab-diagnosis` 梳理假设与风险。交易复盘、规则、存档、训练等其他请求也按完整路由表处理。仅核算假设条件时，不需要邀请存档。
