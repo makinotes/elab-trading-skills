@@ -53,7 +53,7 @@ const node=(tag,text,cls)=>{let e=document.createElement(tag);if(text!=null)e.te
 const append=(p,...els)=>{p.append(...els);return p};
 const btn=(s,click)=>{let b=node('button',s);b.onclick=click;return b};
 const day=r=>r.stamp.slice(0,8),month=r=>r.stamp.slice(0,6),fmt=t=>t.slice(0,4)+'.'+t.slice(4,6)+'.'+t.slice(6,8);
-const clock=r=>r.stamp.slice(9,11)+':'+r.stamp.slice(11,13)+':'+r.stamp.slice(13,15);
+const clock=r=>r.stamp.length===8?'时间未记录':r.stamp.slice(9,11)+':'+r.stamp.slice(11,13)+':'+r.stamp.slice(13,15);
 const labels=Object.assign(Object.create(null),{'elab-strategy':'策略研究','elab-research':'标的研究','elab-trade':'交易记录','elab-model':'情景测算','elab-diagnosis':'决策梳理','elab-options':'期权核对','elab-save':'存档','elab-report':'投研报告','elab-deconstruct':'概念拆解','elab-coach':'交易复盘'});
 const access={public:'公开',member:'会员',private:'私人',unknown:'权限待核'};
 const byId=new Map(all.map(r=>[r.id,r])),children=new Map(),same=new Map();
@@ -132,7 +132,7 @@ function note(r,opened){
         node('span',(r.symbols.length?r.slug+'　':'')+(labels[r.source_skill]||r.source_skill||'存档')),
         node('span',statusOf(r.status),r.status==='open'?'todo':''));
  if(fresh.has(r.id))by.append(node('span','新增','fresh'));
- if(same.get(r.stamp)>1)by.append(node('span','同秒并列'));
+ if(r.stamp.length===15&&same.get(r.stamp)>1)by.append(node('span','同秒并列'));
  const title=btn(r.title,()=>{block.hidden=!block.hidden;title.setAttribute('aria-expanded',String(!block.hidden));preview.hidden=!block.hidden;if(!block.hidden)read(r.id)});
  title.setAttribute('aria-expanded',String(opened));title.setAttribute('aria-controls','r-'+r.id);
  const lead=r.summary||r.question||((r.parts[0]||[])[1]||'');

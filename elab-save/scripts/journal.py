@@ -21,7 +21,7 @@ AUTO = "auto-archive"
 LIMIT = 128 * 1024 * 1024
 DIRECTORY = os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW
 READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-ENTRY = re.compile(r"\d{8}-\d{6}-.+\.md")
+ENTRY = re.compile(r"[0-9]{8}-.+\.md")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 REPORT = re.compile(r"b01-[A-Za-z0-9_-]{1,140}\.html")
 MARK = b"<!doctype html>\n<!-- EdgeLab B01 report v1 -->"
@@ -134,9 +134,10 @@ def _item(record, slug, signature):
             sources[-1][key] = value
         elif not line.startswith((" ", "-")):
             fields[key] = value
+    stamp = name[:15] if re.match(r"[0-9]{8}-[0-9]{6}-", name) else name[:8]
     item = dict(id=digest((slug + "/" + name).encode())[:24], slug=slug, name=name,
                 signature=signature, sha=record["sha256"], access=record["classification"],
-                stamp=name[:15], status=record["status"], body=body.strip(), sources=sources,
+                stamp=stamp, status=record["status"], body=body.strip(), sources=sources,
                 previous=record["previous_snapshot"], expected=record["previous_sha256"])
     for key in ("title", "source_skill", "question", "summary", "report"):
         item[key] = fields.get(key, "")
@@ -148,7 +149,9 @@ def _item(record, slug, signature):
             raise ValueError
         item[key] = values
     if not item["title"].strip():
-        item["title"] = name[16:-3]
+        item["title"] = name[len(stamp)+1:-3]
+    if len(stamp) == 8:
+        item["report"] = ""
     if not item["body"] or not isinstance(item["previous"], (str, type(None))):
         raise ValueError
     return item

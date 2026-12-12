@@ -101,6 +101,29 @@ class JournalTests(unittest.TestCase):
         self.assertNotIn("password=synthetic", self.page.read_text(encoding="utf-8"))
         self.assertEqual(len([r for r in self.entries() if r["access"] == "unknown"]), 1)
 
+    def test_day_only_notes_are_read_only_and_do_not_invent_a_time(self):
+        current = Path(self.save()["path"])
+        folder = current.parent
+        plain = folder / "20240229-title.md"
+        plain.write_bytes(b"# Early\nPlain text")
+        header = folder / "20240229-more.md"
+        header.write_bytes(current.read_bytes())
+        (folder / "20240230-invalid.md").write_bytes(plain.read_bytes())
+        (folder / "20240301-250001-invalid.md").write_bytes(plain.read_bytes())
+        (folder / "20240301-secret.md").write_bytes(b"# Early\npassword=synthetic")
+        (folder / "20240302-link.md").symlink_to(plain)
+        result = self.cli("journal")
+        self.assertEqual((result["count"], result["legacy"], result["skipped"]), (3, 2, 4))
+        early = [r for r in self.entries() if r["stamp"] == "20240229"]
+        self.assertEqual(len(early), 2)
+        for r in early:
+            self.assertEqual((r["status"], r["access"], r["parent"]), ("unknown", "unknown", None))
+        self.assertEqual(self.cli("journal")["reused"], 3)
+        self.cli("trace", "--slug", "study", "--name", header.name, fail=True)
+        self.cli("save", "--slug", "study", "--status", "open", "--input", "-",
+                 data=sample(previous_snapshot=header.name), fail=True)
+        self.assertEqual(header.read_bytes(), current.read_bytes())
+
     def test_save_preserved_when_page_conflicts(self):
         self.page.parent.mkdir(parents=True, mode=0o700)
         self.page.write_bytes(b"keep")

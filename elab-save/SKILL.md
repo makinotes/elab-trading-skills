@@ -9,7 +9,7 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.5.0
+version: 0.5.1
 last_updated: 2026-12-12
 visibility: public
 requires: ["scripts/session_store.py", "scripts/journal.py", "scripts/journal.html", "scripts/desk_store.py", "scripts/desk_server.py", "scripts/desk.html", "references/journal.md", "elab-model/scripts/strategy_refresh.py", "references/session-input.md", "_shared/schema.md"]

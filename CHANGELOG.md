@@ -2,6 +2,10 @@
 
 EdgeLab elab-skills 版本变更记录。**改任何 skill 都要：① bump 该 skill `SKILL.md` frontmatter 的 `version` + `last_updated` ② 在这里加一条**。
 
+## 2026-12-12 · EdgeLab Trading Skills 0.15.1 早期手记兼容
+
+- elab-save 0.5.1 补收文件名只有日期的早期手记。保留原文，标明时间未记录，不把早期记录用作已核验的历史引用。已生成手记的用户更新后可用 `/elab 刷新投研手记` 补齐。
+
 ## 2026-12-12 · EdgeLab Trading Skills 0.15.0 投研手记和我的策略
 
 - elab 0.7.0、elab-save 0.5.0 和 elab-restore 0.4.3 增加本机投研手记。存档后更新同一页，支持回看提问、讨论、来源与更正，接续前核对原档。按需开启自动存档。

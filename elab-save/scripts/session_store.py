@@ -223,14 +223,18 @@ def validate_payload(payload: Dict[str, Any], status: str) -> Dict[str, Any]:
     return payload
 
 
-def _snapshot_name(name: str) -> str:
+def _snapshot_name(name: str, *, journal_day: bool = False) -> str:
     _text(name, 240)
+    pattern = r"[0-9]{8}-.+\.md" if journal_day else r"[0-9]{8}-[0-9]{6}-.+\.md"
     if ("/" in name or "\\" in name or ".." in name
-            or not re.fullmatch(r"[0-9]{8}-[0-9]{6}-.+\.md", name)
+            or not re.fullmatch(pattern, name)
             or any(unicodedata.category(c).startswith("C") for c in name)):
         raise StoreError("Expected a same-project snapshot filename.")
     try:
-        datetime.strptime(name[:15], "%Y%m%d-%H%M%S")
+        if journal_day:
+            datetime.strptime(name[:8], "%Y%m%d")
+        else:
+            datetime.strptime(name[:15], "%Y%m%d-%H%M%S")
     except ValueError:
         raise StoreError("Invalid snapshot timestamp.") from None
     return name
@@ -264,9 +268,9 @@ def _public_sources(header: list, fields: dict, body: str) -> bool:
     return True
 
 
-def _snapshot(directory_fd: int, name: str, slug: str) -> Dict[str, Any]:
+def _snapshot(directory_fd: int, name: str, slug: str, *, journal_day: bool = False) -> Dict[str, Any]:
     """Read only a linked regular file. Recognize the store's scalar header subset."""
-    _snapshot_name(name)
+    _snapshot_name(name, journal_day=journal_day)
     info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise StoreError("Expected an unshared regular snapshot.")
@@ -500,12 +504,17 @@ def _journal_module():
 
 
 def _journal_entry(fd, name, slug):
+    # Only the reading view accepts dates without a clock. Never weaken trace or save.
+    day_only = re.match(r"[0-9]{8}-[0-9]{6}-", name) is None
     try:
-        entry = _snapshot(fd, name, slug)
+        entry = _snapshot(fd, name, slug, journal_day=day_only)
+        if day_only:
+            entry.update(status="unknown", classification="unknown", previous_snapshot=None,
+                         previous_sha256=None)
     except StoreError:
         # Some pre-schema journals used a level-one heading and plain text.
         # Only display those, never use them as verified history links.
-        _snapshot_name(name)
+        _snapshot_name(name, journal_day=day_only)
         meta = os.stat(name, dir_fd=fd, follow_symlinks=False)
         if not stat.S_ISREG(meta.st_mode) or meta.st_nlink != 1:
             raise
