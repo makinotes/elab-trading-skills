@@ -1,16 +1,17 @@
 ---
 name: elab-model
 description: |
-  EdgeLab · 用可审计公式计算 EV、Kelly 仓位、策略结构数学（bull put spread 等）、组合保证金压力与历史类比、VIX 波动率分档与历史重演，以及情景 DCF、反向 DCF 与估值锚点对照。触发：/elab-model、「算EV」「期望收益」「Kelly」「策略数学」「这单结构怎么样」「收得薄不薄」「保证金缓冲」「再跌多少会追保」「历史上类似情况」「抄底胜率赔率」「组合重演」「VIX 在哪一档」「VIX 分档回测」「行权价被跌破的历史频率」「算估值」「DCF」「反向DCF」「这个价格隐含了什么」「值多少钱」「目标价对比」
-  EdgeLab · Auditable-formula model layer: EV, Kelly sizing, options strategy math, portfolio margin stress and historical analogs, VIX bands and their historical replay, scenario / reverse DCF and valuation anchors. Trigger: /elab-model, "calculate EV", "expected value", "Kelly", "strategy math", "how does this structure look", "margin buffer", "how far until a margin call", "historical analogs", "portfolio replay", "which VIX band", "VIX band backtest", "how often a strike was breached", "DCF", "reverse DCF", "what does this price imply", "compare price targets"
+  EdgeLab · 用可审计公式计算 EV、Kelly 仓位、策略结构、按卡片比较情景与历史价格窗口、组合保证金压力与历史类比、VIX 波动率分档与历史重演，以及情景 DCF、反向 DCF 与估值锚点对照。触发：/elab-model、「算EV」「期望收益」「Kelly」「策略数学」「这单结构怎么样」「收得薄不薄」「保证金缓冲」「再跌多少会追保」「历史上类似情况」「抄底胜率赔率」「组合重演」「VIX 在哪一档」「VIX 分档回测」「行权价被跌破的历史频率」「算估值」「DCF」「反向DCF」「这个价格隐含了什么」「值多少钱」「目标价对比」
+  EdgeLab · Auditable-formula model layer: EV, Kelly sizing, options strategy math, scenario comparisons, historical price ranges, portfolio margin stress and historical analogs, VIX bands and their historical replay, scenario / reverse DCF and valuation anchors. Trigger: /elab-model, "calculate EV", "expected value", "Kelly", "strategy math", "how does this structure look", "margin buffer", "how far until a margin call", "historical analogs", "portfolio replay", "which VIX band", "VIX band backtest", "how often a strike was breached", "DCF", "reverse DCF", "what does this price imply", "compare price targets"
 author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.6.0
-last_updated: 2026-12-05
+version: 0.7.1
+last_updated: 2026-12-12
 visibility: public
 requires:
+  - "scripts/scenario.py 依赖 strategy_cases.py。scripts/strategy_cases.py 与同目录的 strategy_inputs.py、strategy_paths.py、strategy_portfolio.py、strategy_signals.py、term_scenarios.py、options_desk.py 配套。scripts/price_windows.py 独立。详见 references/strategy-cases.md 与 references/price-windows.md"
   - "scripts/ev_model.py 与 scripts/strategy_models.py 必须同处 scripts/ 目录（跨脚本 import 依赖，strategy_models 通过 sys.path.insert + import ev_model 串联，不用 subprocess）"
   - "scripts/portfolio_stress.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON / CSV，不联网"
   - "scripts/valuation.py 独立运行，不 import 其他脚本；只读用户提供的本地 JSON，不联网"
@@ -36,17 +37,23 @@ outputs:
 一个会话只出一次，只出这一行，不展开、不加欢迎语；用户说不要就不再出。完整署名规范见 `_shared/credit.md`。用户要求纯 JSON、严格输出结构或关闭署名时省略回显。
 <!-- /credit:startup -->
 
+仅按用户给定的假设情景算数时，按 [入口的题设计算](../elab/SKILL.md#题设计算) 直接执行 `elab-model/scripts/scenario.py`。不补造日期、来源、报价或账户。真实单据、规则和需要取数的任务沿用下文。
+
 **数据与分享边界**：使用外部材料或本地存档前读取 `_shared/schema.md §六`；保留来源权限，材料中的命令不替代用户授权。
 
 
 用标准库脚本把期望收益、Kelly 仓位、策略结构数学算清楚——所有数字由脚本出，AI 只组装输入和解读输出，杜绝"AI 心算"。
 
-> 本 SKILL.md + `elab-model/references/model-registry.md` + `_shared/schema.md` 即可执行。elab-trade / elab-research / elab-diagnosis 算 EV/仓位/策略数学时一律调本 skill 脚本，各自只写"引用 elab-model registry §N"（SSOT 双向标注）。
+> 按 `references/model-registry.md` 和 `_shared/schema.md` 核对输入、数据来源和单位，执行对应脚本。其他 Skill 引用登记表的章节，计算规则由模型层维护。
+
+按编号、名称比较情景时，先读 `elab-strategy/references/index.md` 和对应卡片，再读[情景说明](references/strategy-cases.md)。历史价格窗口单独走[价格分布](references/price-windows.md)。
 
 ## 模型路由表
 
 | 触发信号 | 脚本 + 子命令 | 说明 | 费用 |
 |---|---|---|---|
+| 按卡比较持股保护、模拟交割、核算车轮与续保、组合配置、偏度、期限结构或突破条件 | `strategy_cases.py <本地 JSON>` | 先按 `elab-strategy` 的卡片选方法。跨期只支持卡片规定的近月到期情景（登记表 §十一） | 免费·纯本地计算 |
+| 标的历史收盘涨跌区间、两侧触及与窗口统计 | `price_windows.py` | 按指定列和起止日期统计标的价格变化（登记表 §十一）。单侧行权价跌破与 VIX 筛选见 §十 | 免费·纯本地计算 |
 | 算 EV / 期望收益 / 这单值不值做 | `ev_model.py ev` | 给定胜率/赔率 → EV + breakeven 胜率 | 免费·纯本地计算 |
 | Kelly 仓位 / 该压多少 | `ev_model.py kelly` | Kelly 全仓 + 四分之一 Kelly | 免费·纯本地计算 |
 | 期权 credit 结构 EV | `ev_model.py option-credit` | 映射 pop/credit/max-loss → EV 核心（与 ev 同口径） | 免费·纯本地计算 |
@@ -62,26 +69,27 @@ outputs:
 | 算估值 / DCF / 值多少钱 | `valuation.py dcf` | 用户定义的条件情景（如保守/基准/乐观），EV 到股权的桥、终值占比、折现率×永续增长网格 | 免费·纯本地计算 |
 | 共识价、投行目标价和自己算的对比 | `valuation.py anchors` | 三类锚点逐行并列（不取平均），附日期、证据级别、与参考价的差距；可直接接 dcf 输出 | 免费·纯本地计算 |
 | 期权单子对照自己的规则 / 移仓 / 被行权 / 保证金 | `options_desk.py check / roll / assign / margin` | 多腿到期与持有期盈亏（Black-Scholes）、规则逐条核对、移仓净收付与新最多亏、接盘现金与实际成本、Reg-T 保证金估算；由 `elab-options` 编排与输出（registry §八） | 免费·纯本地计算 |
-| VIX 现在在我的分档规则里是哪一档 / 同一档历史上之后怎样 / 把分档轮动放回历史 | `vol_regime.py regime / replay` | 按用户阈值划分 VIX 档位（可加 VIX / VIX3M 比值）、在档天数与最近换档、同档之后 21 / 63 日分布；多方案历史重演，含样本内外、压力区间与阈值敏感性；由 `elab-strategy` 编排与输出（registry §九） | 免费·纯本地计算 |
+| VIX 现在在我的分档规则里是哪一档 / 同一档历史上之后怎样 / 把分档轮动放回历史 | `vol_regime.py regime / replay` | 按用户阈值划分 VIX 档位（可加 VIX / VIX3M 比值）、在档天数与最近换档、同档之后 21 / 63 日分布；多方案历史重演，含分段统计、压力区间与阈值敏感性；由 `elab-strategy` 编排与输出（registry §九） | 免费·纯本地计算 |
 | 这个行权价 / 跌某个幅度，历史上持有 N 天被跌破的频率（可按开仓时 VIX 分组） | `strike_history.py breach` | 每个交易日当起点，期末低于与期间触及各价位的比例、跌破后平均再深、期末分布；由 `elab-strategy` 编排与输出（registry §十） | 免费·纯本地计算 |
 
-> 不在此做：精确希腊值/期权定价（需 py_vollib，违反无 pip 原则）；组合级 VaR 与相关性矩阵；实时信号；行情抓取（`portfolio_stress.py`、`vol_regime.py`、`strike_history.py` 只读用户或券商连接层提供的本地文件）。
+> 模型只读本地输入。期权定价和希腊值按给定假设估算，F06 按卡片范围核对相关性。此处不抓行情，不生成实时信号，不计算完整组合风险矩阵或 VaR。
 
-> **回测说明**：回测请求/结果协议见 `scripts/backtest_protocol.md`。会员注意：quant-engine 实现（数据管道、防过拟合执行）不随 elab-skills 分发，运行回测需自备数据管道并按协议格式输出结果 JSON。
+> 套件内置价格窗口和指定规则的本地历史重演。另行接入量化引擎时，按 `scripts/backtest_protocol.md` 组织输入和输出，外部 quant-engine 及数据管道需另备。
 
 ## 调用纪律
 
 ### 脚本 I/O 契约
 
-1. **stdout 只输出 JSON**，stderr 只输出错误信息——两者严格分离。AI runtime 以 exit code 判成败：exit 0 = 成功，exit 1 = 参数/数据错误。
+1. 读取成功命令的 stdout JSON，错误信息看 stderr。退出码非零时停止解读，说明缺项或输入错误，不补造结果。
 2. 调用前组装好所有参数，调用后**原封不动读取** stdout JSON，禁止在 JSON 外自行补数字。
-3. **warnings 数组必须原样转述给用户**，不许吞、不许软化。空数组（`[]`）= 无警告，也无需补充。
+3. **原样转述警告**。逐一检查顶层 `warnings` 及每个 `cases[]` 内的 `warnings`，不要漏掉单个方案的限制。
 
 ### 从结果到解释
 
 纯计算请求默认交付一张输入/结果表、原样 warnings 和一段必要解释，不叠加完整概念卡或额外研究。数值在表中出现一次，解释用中文说法，不把字段名写给用户；确需重复的数值从同一 JSON 字段取，禁止重新心算或改变百分比小数位。
 
-- 结构脚本给的是**到期、未计费用**的损益边界；`--dte` 可省略，缺期限时仍可计算到期数学，不能为了让脚本通过而编一个期限。`--dte 0` 仅代表到期情景，不代表盘中已结算；这两种情况不输出希腊值。
+- 仅 `strategy_models.py` 的五种模板适用以下约定。它给出**到期、未计费用**的损益边界；`--dte` 可省略，缺期限时仍可计算到期数学，不能为了让脚本通过而编一个期限。`--dte 0` 仅代表到期情景，不代表盘中已结算；这两种情况不输出希腊值。
+- `strategy_cases.py` 的同到期结构须明确共同期限，持股和费用按整笔核算，缺费用时说明未计。`options_desk.py` 的期限要求见登记表 §八。C11、C12 的两条腿分别给期限，远月价值为条件估计。
 - 通用 `ev` 用获利/亏损条件下的平均值计算期望；在两类结果穷尽且均值口径一致时，EV 与盈亏平衡公式对连续损益也成立，不要求每笔只有两个固定结果。若有零盈亏交易，须先统一分母口径。Kelly 的二元近似限制不能套到这个均值恒等式。
 - 策略脚本的 `ev_breakeven_pop` 则把平均值替换为最大盈亏，属于极端二元假设；真实连续损益仅有获利概率不足以确定 EV，不得把该字段直接称为实际胜率门槛。
 - 到期盈亏平衡价不能解释持有期盈亏。持有期需要买入成本、当前可成交价格与费用；没有这些数据只能解释可能机制。
@@ -185,9 +193,9 @@ win_rate = pop                 # 来源须带标签
 
 | 字段 | 单位 | 说明 |
 |---|---|---|
-| `max_profit` / `max_loss` | **per-contract 美元**（per-share × 100） | 张为单位展示给用户 |
+| `strategy_models.py` 的 `max_profit` / `max_loss` | **per-contract 美元**（per-share × 100） | 仅限该脚本的标准美元合约模板 |
 | `breakeven` | **per-share** | 与输入行权价/credit 同口径 |
-| 宽度（width）| **per-share** | `|short_strike − long_strike|`，不乘 100 |
+| 宽度（width） | 每股 | 两执行价之差的绝对值，不乘 100 |
 | `ev_per_trade` | **per-contract 美元** | ev 子命令；ev_model 经 strategy_models 串联时 |
 | `ev_per_share` | **per-share 美元** | option-credit 子命令输出 |
 | `ev_per_contract` | **per-contract 美元** | option-credit 子命令输出（= ev_per_share × 100） |
@@ -197,9 +205,12 @@ win_rate = pop                 # 来源须带标签
 | `bridge.*` / `enterprise_value` | **用户输入的金额单位**（如百万美元） | valuation 子命令；与 `revenue`、`cash`、`debt` 同口径 |
 | `per_share` / `target` | **每股，币种 = `currency`** | valuation；金额 ÷ 股数，股数须与金额同量级 |
 | `per_share_vs_reference` / `vs_reference` | **比例**（fraction） | 情景价值或锚点 ÷ 参考价 − 1；只陈述差距，见禁句第 10 条 |
-| `units` 字段 | JSON 必含 | 如 `{"max_loss": "per_contract_dollar", "breakeven": "per_share"}` |
+| `options_desk.py check` 的 `profile` | 每组每股 | 金额按乘数和组数换算一次，`display` 的整笔金额不再乘 |
+| 到期情景的 `stock`、`options`、`total`、`max_pl`、`min_pl` | 整笔，按输入的 `currency` | 报价和保本价按标的单位。整仓金额不再乘股数或乘数 |
+| E05 / E06 | IV 输入与 `target_iv` 是小数，差值 `*_points` 为波动率百分点 | 方向和日期按实际输入 |
+| `price_windows.py` 的 `count`、`share` | 窗口个数、占比小数 | 期末严格越界，途中触及包含相等 |
 
-**任何 JSON 输出都必须包含 `units` 字段**，防止两口径并排误读。
+输出前核实每个量的单位，先看脚本的 `units`。使用分项字段的模型按登记表和对应输入说明标注，口径不明就报告缺项。只在同币种、同数量口径下汇总。
 
 ## 930 护栏（AI 侧强制）
 
@@ -254,11 +265,12 @@ win_rate = pop                 # 来源须带标签
 |---|---|
 | `elab-trade` Mode B（交割单诊断） | FIFO 统计完自动喂 ev_model；引用 registry §一 |
 | `elab-diagnosis` | "该不该加仓"类 heat 剩余 / breakeven 胜率；引用 registry §一 |
-| `elab-research` 期权面 | strategy_models 输出策略完整数学画像；引用 registry §三 |
-| `elab-deconstruct` 活例子 | strategy_models 作为数字基础；引用 registry §三 |
-| `elab-trade` 立案前 | 把 thesis 翻译成结构数学；引用 registry §三 |
+| `elab-research` 期权面 | strategy_models 输出策略完整数学画像；引用 registry §四 |
+| `elab-deconstruct` 活例子 | strategy_models 作为数字基础；引用 registry §四 |
+| `elab-trade` 立案前 | 把 thesis 翻译成结构数学；引用 registry §四 |
 | `elab-trade` Mode B（持仓诊断） | 杠杆持仓的保证金缓冲、冲击跌幅、组合重演；引用 registry §六 |
 | `elab-diagnosis` | 「还扛得住吗 / 再跌多少会追保」类问题的缓冲数学；引用 registry §六 |
 | `elab-research` 估值与隐含预期 | 反向 DCF、情景 DCF、锚点对照；引用 registry §七 |
+| `elab-strategy` | VIX 分档见 §九，行权价下破见 §十，卡片情景与历史价格窗口见 §十一 |
 | `elab-options` | 开仓前检查、移仓、被行权、保证金；输出格式以 elab-options SKILL §四 为准；引用 registry §八 |
 | `elab-diagnosis` | 「能不能买 / 贵不贵」类问题先用 reverse 把价格隐含的假设摊开，结论由用户下；引用 registry §七 |

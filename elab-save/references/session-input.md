@@ -22,7 +22,7 @@ python3 "<Skill目录>/scripts/session_store.py" save \
 | `data_classification` | `public` / `member` / `private` / `unknown`；不代替逐项来源 |
 | `sources` | 非空来源列表，每项仅含唯一 `id`、合法 `classification`、非凭证 `reference` |
 | `body` | 含现有四个章节的 Markdown；逐项保留来源标签与 `[来源 id]` 关联 |
-| `previous_snapshot` | 可选；同一项目下已有存档的文件名，用于记录接续关系，不改旧档 |
+| `previous_snapshot` | 可选；同一项目下已有存档的文件名，核实有效时间、同项目档头及工作状态。由工具自动写入旧档 SHA-256，禁止把受限或未知旧档接为 public。旧档只标了 public 但无法逐项核实来源时，按 unknown 处理。旧格式无法确认时单独标记待核，不改旧档 |
 | `status` | 通常省略，以命令参数为准；若提供，必须与 `--status` 一致 |
 
 仅演示输入结构的虚构材料：
@@ -41,3 +41,5 @@ python3 "<Skill目录>/scripts/session_store.py" save \
 ```
 
 工具拒绝未知字段、冲突状态、无效来源引用、路径越界和可识别的明显凭证内容；不会自动更改来源权限、把 AI 判断改成用户判断或把未知事实改为已验证。错误消息不复述疑似凭证。普通文字仍需由调用方核对，规则扫描不能识别所有隐匿秘密。
+
+追加前核对全部显式关联的旧档。断链或摘要冲突时保留原件和待核信息，先核实源档，不删除引用来绕过检查。单链上限为 100 份、共 8 MiB，遇到限制时说明未保存，保留现有记录，按用户确认的范围分期归档。

@@ -202,12 +202,91 @@ def validate_payload(payload: Dict[str, Any], status: str) -> Dict[str, Any]:
         raise StoreError("Key judgments must reference at least one declared source.")
     previous = payload.get("previous_snapshot")
     if previous is not None:
-        _text(previous, 240)
-        if ("/" in previous or "\\" in previous or ".." in previous
-                or not re.fullmatch(r"[0-9]{8}-[0-9]{6}-.+\.md", previous)
-                or any(unicodedata.category(c).startswith("C") for c in previous)):
-            raise StoreError("Previous snapshot must be a same-project snapshot filename.")
+        _snapshot_name(previous)
     return payload
+
+
+def _snapshot_name(name: str) -> str:
+    _text(name, 240)
+    if ("/" in name or "\\" in name or ".." in name
+            or not re.fullmatch(r"[0-9]{8}-[0-9]{6}-.+\.md", name)
+            or any(unicodedata.category(c).startswith("C") for c in name)):
+        raise StoreError("Expected a same-project snapshot filename.")
+    try:
+        datetime.strptime(name[:15], "%Y%m%d-%H%M%S")
+    except ValueError:
+        raise StoreError("Invalid snapshot timestamp.") from None
+    return name
+
+
+def _public_sources(header: list, fields: dict, body: str) -> bool:
+    """Only the supported source layout and declared references can pass as public."""
+    if fields.get("sources") != "" or "sources:" not in header:
+        return False
+    split = header.index("sources:")
+    if any(line.startswith((" ", "\t")) for line in header[:split]):
+        return False
+    rows = header[split + 1:]
+    if not rows or len(rows) % 3:
+        return False
+    sources = []
+    try:
+        for start in range(0, len(rows), 3):
+            source = {}
+            for line, prefix in zip(rows[start:start + 3],
+                                    ("  - id: ", "    classification: ", "    reference: ")):
+                if not line.startswith(prefix):
+                    return False
+                source[prefix.strip(" -:")] = json.loads(line[len(prefix):])
+            sources.append(source)
+        validate_payload({"title": fields.get("title"), "source_skill": fields.get("source_skill"),
+                          "sources": sources, "body": body, "data_classification": "public"},
+                         fields["status"])
+    except (ValueError, RecursionError, StoreError):
+        return False
+    return True
+
+
+def _snapshot(directory_fd: int, name: str, slug: str) -> Dict[str, Any]:
+    """Read only a linked regular file. Recognize the store's scalar header subset."""
+    _snapshot_name(name)
+    info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise StoreError("Expected an unshared regular snapshot.")
+    data = _readback(directory_fd, name, (info.st_dev, info.st_ino))
+    if len(data) > MAX_INPUT_BYTES * 2:
+        raise StoreError("Snapshot too large.")
+    lines = data.decode("utf-8").split("\n")
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        raise StoreError("Missing snapshot header.")
+    fields = {}
+    end = lines.index("---", 1)
+    for line in lines[1:end]:
+        if not line.strip() or line.startswith((" ", "#")):
+            continue
+        key, sep, raw = line.partition(":")
+        if not sep or not re.fullmatch("[a-z_][a-z0-9_]*", key) or key in fields:
+            raise StoreError("Ambiguous snapshot header.")
+        raw = raw.strip()
+        if raw.startswith('"'):
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                raise StoreError("Invalid header field.") from None
+        elif len(raw) >= 2 and raw.startswith("'") and raw.endswith("'"):
+            raw = raw[1:-1].replace("''", "'")
+        fields[key] = raw
+    if fields.get("slug") != slug or fields.get("status") not in ("open", "resolved"):
+        raise StoreError("Snapshot project or status mismatch.")
+    classification = fields.get("data_classification", "unknown")
+    if classification not in CLASSIFICATIONS:
+        raise StoreError("Invalid snapshot classification.")
+    if classification == "public" and not _public_sources(lines[1:end], fields, "\n".join(lines[end + 1:])):
+        classification = "unknown"
+    return {"name": name, "sha256": hashlib.sha256(data).hexdigest(),
+            "status": fields["status"], "classification": classification,
+            "previous_snapshot": fields.get("previous_snapshot"),
+            "previous_sha256": fields.get("previous_sha256"), "text": data.decode("utf-8")}
 
 
 def safe_title(title: str) -> str:
@@ -219,7 +298,7 @@ def safe_title(title: str) -> str:
 
 
 def _slug(value: str) -> str:
-    if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,79}", value):
+    if not isinstance(value, str) or len(value) > 80 or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value):
         raise StoreError("Invalid project slug.")
     return value
 
@@ -239,7 +318,7 @@ def _directory(parent_fd: int, name: str) -> int:
 
 
 @contextmanager
-def _project_directory(state_root: Path, slug: str) -> Iterator[Any]:
+def _project_directory(state_root: Path, slug: str, *, write: bool = True) -> Iterator[Any]:
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise StoreError("Descriptor-relative no-follow filesystem operations are unavailable.")
     if ".." in state_root.parts or state_root.name in ("", ".", ".."):
@@ -250,14 +329,19 @@ def _project_directory(state_root: Path, slug: str) -> Iterator[Any]:
     descriptors = [os.open(str(parent), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)]
     try:
         for name in (root.name, "sessions", slug):
-            descriptors.append(_directory(descriptors[-1], name))
+            if write:
+                descriptors.append(_directory(descriptors[-1], name))
+            else:
+                flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                descriptors.append(os.open(name, flags, dir_fd=descriptors[-1]))
         yield descriptors[-1], parent / root.name / "sessions" / slug
     finally:
         for fd in reversed(descriptors):
             os.close(fd)
 
 
-def render_snapshot(payload: Dict[str, Any], slug: str, status: str, created: str) -> bytes:
+def render_snapshot(payload: Dict[str, Any], slug: str, status: str, created: str,
+                    previous_sha256: Optional[str] = None) -> bytes:
     # JSON escapes also exclude YAML's non-printable Unicode control characters.
     # Decoding the header preserves Unicode titles/references without ambiguity.
     quote = lambda value: json.dumps(value, ensure_ascii=True)
@@ -269,6 +353,8 @@ def render_snapshot(payload: Dict[str, Any], slug: str, status: str, created: st
         header.append(field + ": " + quote(value))
     if payload.get("previous_snapshot") is not None:
         header.append("previous_snapshot: " + quote(payload["previous_snapshot"]))
+        if previous_sha256:
+            header.append("previous_sha256: " + quote(previous_sha256))
     header.append("sources:" if payload["sources"] else "sources: []")
     for source in payload["sources"]:
         header.extend(["  - id: " + quote(source["id"]),
@@ -298,6 +384,35 @@ def _readback(directory_fd: int, name: str, identity: Any) -> bytes:
         return handle.read(MAX_INPUT_BYTES * 2 + 1)
 
 
+def _history(fd: int, slug: str, name: str, *, reserved_bytes: int = 0) -> list:
+    """Check every explicit link before returning data or extending this history."""
+    reserve = int(reserved_bytes > 0)
+    expected = None
+    history = []
+    seen = set()
+    size = reserved_bytes
+    while name is not None:
+        _snapshot_name(name)
+        if name in seen or len(seen) + reserve >= 100:
+            raise StoreError("Repeated link or history limit exceeded.")
+        current = _snapshot(fd, name, slug)
+        if expected is not None and current["sha256"] != expected:
+            raise StoreError("Linked snapshot changed. Verify the original before continuing.")
+        _reject_credentials(current["text"])
+        size += len(current["text"].encode("utf-8"))
+        if size > 8 * MAX_INPUT_BYTES:
+            raise StoreError("History size limit exceeded.")
+        current["link_check"] = ("head" if not history else
+                                 "matched" if expected is not None else "unverified")
+        history.append(current)
+        seen.add(name)
+        expected = current["previous_sha256"]
+        name = current["previous_snapshot"]
+        if expected is not None and (not name or not re.fullmatch("[0-9a-f]{64}", expected)):
+            raise StoreError("Invalid snapshot link digest.")
+    return history
+
+
 def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: str) -> Dict[str, str]:
     """Create one immutable snapshot; never infer status from pending body text."""
     validate_payload(payload, status)
@@ -305,15 +420,21 @@ def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: 
     now = datetime.now().astimezone()
     created = now.date().isoformat()
     saved_at = now.isoformat(timespec="seconds")
-    content = render_snapshot(payload, slug, status, created)
-    digest = hashlib.sha256(content).hexdigest()
     try:
         with _project_directory(Path(state_root), slug) as (directory_fd, folder):
             previous = payload.get("previous_snapshot")
+            parent_digest = None
             if previous is not None:
-                info = os.stat(previous, dir_fd=directory_fd, follow_symlinks=False)
-                if not stat.S_ISREG(info.st_mode):
-                    raise StoreError("Previous snapshot must be a regular same-project file.")
+                size = len(render_snapshot(payload, slug, status, created, "0" * 64))
+                chain = _history(directory_fd, slug, previous, reserved_bytes=size)
+                if payload["data_classification"] == "public" and any(
+                        item["classification"] != "public" for item in chain):
+                    raise StoreError("Restricted or unclassified history cannot become public.")
+                parent_digest = chain[0]["sha256"]
+            content = render_snapshot(payload, slug, status, created, parent_digest)
+            if len(content) > 2 * MAX_INPUT_BYTES:
+                raise StoreError("Encoded snapshot too large.")
+            digest = hashlib.sha256(content).hexdigest()
             stem = now.strftime("%Y%m%d-%H%M%S") + "-" + safe_title(payload["title"])
             for attempt in range(10000):
                 name = stem + ("" if attempt == 0 else "-" + str(attempt)) + ".md"
@@ -349,6 +470,35 @@ def save_snapshot(payload: Dict[str, Any], state_root: Path, slug: str, status: 
         raise StoreError("Unable to save snapshot safely; no existing snapshot was overwritten.") from None
 
 
+def trace_snapshots(state_root: Path, slug: str, name: Optional[str] = None) -> Dict[str, Any]:
+    """Follow explicit links only, newest first. Never mkdir, chmod, or choose a tie."""
+    _slug(slug)
+    if name is not None:
+        _snapshot_name(name)
+    try:
+        with _project_directory(Path(state_root), slug, write=False) as (fd, _):
+            if name is None:
+                candidates = []
+                for entry in os.listdir(fd):
+                    try:
+                        _snapshot_name(entry)
+                    except StoreError:
+                        continue
+                    candidates.append(entry)
+                if not candidates:
+                    raise StoreError("No saved snapshot in this project.")
+                stamp = max(entry[:15] for entry in candidates)
+                latest = sorted(entry for entry in candidates if entry[:15] == stamp)
+                if len(latest) != 1:
+                    _reject_credentials(latest)
+                    return {"slug": slug, "selection_required": latest, "history": []}
+                name = latest[0]
+            history = _history(fd, slug, name)
+            return {"slug": slug, "history": history}
+    except (OSError, UnicodeError):
+        raise StoreError("Cannot read complete history safely. Check missing or inaccessible files.") from None
+
+
 class _ArgumentParser(argparse.ArgumentParser):
     def error(self, _message: str) -> None:
         raise StoreError("Invalid command line arguments; use --help.")
@@ -362,9 +512,16 @@ def main(argv: Optional[Any] = None) -> int:
     save.add_argument("--slug", required=True)
     save.add_argument("--status", required=True, choices=("open", "resolved"))
     save.add_argument("--input", required=True, help="redacted JSON file, or - for stdin")
+    trace = commands.add_parser("trace", help="read one project history without changing files")
+    trace.add_argument("--state-root", required=True, type=Path)
+    trace.add_argument("--slug", required=True)
+    trace.add_argument("--name", help="exact snapshot filename in this project")
     try:
         args = parser.parse_args(argv)
-        receipt = save_snapshot(load_input(args.input), args.state_root, args.slug, args.status)
+        if args.command == "trace":
+            receipt = trace_snapshots(args.state_root, args.slug, args.name)
+        else:
+            receipt = save_snapshot(load_input(args.input), args.state_root, args.slug, args.status)
         print(json.dumps(receipt, ensure_ascii=False))
         return 0
     except StoreError as error:

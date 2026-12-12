@@ -122,7 +122,7 @@ class SessionStoreTest(unittest.TestCase):
 
     def test_slug_and_root_traversal_rejected(self):
         for slug in ("..", "../escape", "a/b", "a\\b", "a.b", "", "/absolute",
-                     "中文", "MixedCase", "under_score"):
+                     "中文", "MixedCase", "under_score", "two--parts", "tail-"):
             with self.subTest(slug=slug), self.assertRaises(STORE.StoreError):
                 self.save(slug=slug)
         with self.assertRaises(STORE.StoreError):
@@ -263,6 +263,122 @@ class SessionStoreTest(unittest.TestCase):
         payload["previous_snapshot"] = link.name
         with self.assertRaises(STORE.StoreError):
             self.save(payload)
+
+    def test_check_link_target_and_pin_previous_bytes(self):
+        first = self.save()
+        file = Path(first["path"])
+        child = self.save(dict(example(), previous_snapshot=file.name))
+        self.assertIn('previous_sha256: "' + first["sha256"] + '"', Path(child["path"]).read_text())
+        public = dict(example(), previous_snapshot=file.name, data_classification="public")
+        public["sources"][0]["classification"] = "public"
+        with self.assertRaises(STORE.StoreError):
+            self.save(public)
+        for name, text in [
+                ("20250229-122333-invalid.md", file.read_text()),
+                ("20240101-246000-invalid.md", file.read_text()),
+                ("20240101-122333-other.md", file.read_text().replace('slug: "research-notes"', 'slug: "other"')),
+                ("20240101-122334-broken.md", "broken"),
+                ("20240101-122335-double.md", file.read_text().replace('status:', 'slug: "other"\nstatus:'))]:
+            file.with_name(name).write_text(text)
+            with self.subTest(name=name), self.assertRaises(STORE.StoreError):
+                self.save(dict(example(), previous_snapshot=name))
+        link = file.with_name("20240101-122336-link.md")
+        os.link(file, link)
+        with self.assertRaises(STORE.StoreError):
+            self.save(dict(example(), previous_snapshot=link.name))
+
+    def test_trace_uses_links_not_directory_order_and_is_read_only(self):
+        a = Path(self.save(status="resolved")["path"])
+        self.save(dict(example(), title="另一项无关研究"))
+        b = Path(self.save(dict(example(), previous_snapshot=a.name), status="resolved")["path"])
+        c = Path(self.save(dict(example(), previous_snapshot=b.name))["path"])
+        os.chmod(a.parent, 0o750)
+        history = STORE.trace_snapshots(self.root, "research-notes", c.name)["history"]
+        self.assertEqual([h["name"] for h in history], [c.name, b.name, a.name])
+        self.assertEqual([h["link_check"] for h in history], ["head", "matched", "matched"])
+        self.assertEqual([h["status"] for h in history], ["open", "resolved", "resolved"])
+        self.assertEqual(stat.S_IMODE(a.parent.stat().st_mode), 0o750)
+        self.assertEqual(a.read_text(), history[-1]["text"])
+        with self.assertRaises(STORE.StoreError):
+            STORE.trace_snapshots(self.base / "absent", "research-notes")
+        self.assertFalse((self.base / "absent").exists())
+
+    def test_trace_refuses_ties_and_ignores_reports_and_invalid_dates(self):
+        a = Path(self.save()["path"])
+        a.with_name("report-20991230.md").write_text("report")
+        a.with_name("20990229-000000-no.md").write_text("fake")
+        cmd = [sys.executable, str(SCRIPT), "trace", "--state-root", str(self.root),
+               "--slug", "research-notes"]
+        def read():
+            return json.loads(subprocess.check_output(cmd))
+        self.assertEqual(read()["history"][0]["name"], a.name)
+        b = a.with_name(a.name[:16] + "另一条.md")
+        b.write_bytes(a.read_bytes())
+        self.assertEqual(set(read()["selection_required"]), {a.name, b.name})
+        self.assertEqual(read()["history"], [])
+
+    def test_trace_detects_modified_missing_symlink_or_loop(self):
+        a = Path(self.save()["path"])
+        b = Path(self.save(dict(example(), previous_snapshot=a.name))["path"])
+        def check():
+            with self.assertRaises(STORE.StoreError):
+                STORE.trace_snapshots(self.root, "research-notes", b.name)
+        a.write_text(a.read_text() + "changed")
+        check()
+        a.unlink()
+        check()
+        a.symlink_to(b)
+        check()
+        a.unlink()
+        b.write_text(re.sub(r'^previous_sha256: .*\n', '', b.read_text(), flags=re.M))
+        a.write_text(b.read_text().replace(a.name, b.name))
+        check()
+        a.write_text('---\nslug: research-notes\nstatus: open\n---\n旧档')
+        prior = STORE.trace_snapshots(self.root, "research-notes", b.name)["history"][1]
+        self.assertEqual((prior["link_check"], prior["classification"]), ("unverified", "unknown"))
+
+    def test_save_rejects_changed_or_missing_ancestor_before_appending(self):
+        a = Path(self.save()["path"])
+        b = Path(self.save(dict(example(), previous_snapshot=a.name))["path"])
+        a.write_text(a.read_text() + "edited")
+        for mode in ("changed", "missing"):
+            if mode == "missing":
+                a.unlink()
+            before = set(a.parent.iterdir())
+            with self.assertRaises(STORE.StoreError):
+                self.save(dict(example(), previous_snapshot=b.name))
+            self.assertEqual(before, set(a.parent.iterdir()))
+
+    def test_public_child_cannot_bypass_private_ancestor_via_legacy_link(self):
+        a = Path(self.save()["path"])
+        b = a.with_name("20240229-120000-legacy.md")
+        b.write_text("---\nslug: research-notes\nstatus: open\ndata_classification: public\n"
+                     "previous_snapshot: " + json.dumps(a.name) + "\n---\n旧版关联")
+        candidate = dict(example(), previous_snapshot=b.name, data_classification="public")
+        candidate["sources"][0]["classification"] = "public"
+        with self.assertRaises(STORE.StoreError):
+            self.save(candidate)
+        self.save(dict(example(), previous_snapshot=b.name))
+
+    def test_public_history_requires_verifiable_individual_sources(self):
+        payload = dict(example(), data_classification="public")
+        payload["sources"][0]["classification"] = "public"
+        payload["sources"].append(dict(id="second", classification="public", reference="虚构示例"))
+        first = Path(self.save(payload)["path"])
+        child = dict(payload, previous_snapshot=first.name)
+        self.save(child)
+        original = first.read_text()
+        for bad in [original.replace('    classification: "public"\n', '    classification: "member"\n', 1),
+                    original.replace('    reference: ', '    unexpected: ', 1),
+                    original.replace('sources:', 'missing:'),
+                    original.replace('[来源 user-note]', '[来源 missing]')]:
+            self.assertNotEqual(original, bad)
+            first.write_text(bad)
+            result = STORE.trace_snapshots(self.root, "research-notes", first.name)
+            self.assertEqual(result["history"][0]["classification"], "unknown")
+            with self.assertRaises(STORE.StoreError):
+                self.save(child)
+            self.save(dict(example(), previous_snapshot=first.name))
 
     def test_json_quoted_header_cannot_inject_yaml_fields(self):
         payload = example()

@@ -1,8 +1,8 @@
 ---
 name: elab
 description: |
-  EdgeLab Trading Skills 主入口。根据问题自动路由到交易记录、标的研究、决策消解、交易能力训练、期权单子核对、策略卡、概念拆解、博主公开内容审计；用户要求连接、切换或指定富途/长桥/IBKR 数据时进入共享券商连接引导。
-  触发方式：$elab、/elab、「我有个投研/期权的问题」「帮我看看这笔交易/持仓」「我要用富途/长桥/IBKR 数据」
+  EdgeLab Trading Skills 主入口。根据问题自动路由到交易记录、标的研究、决策消解、交易能力训练、期权单子核对、策略卡与情景比较、概念拆解、博主公开内容审计；用户要求连接、切换或指定富途/长桥/IBKR 数据时进入共享券商连接引导。
+  触发方式：$elab、/elab、「我有个投研/期权的问题」「帮我看看这笔交易/持仓」「同一持股换几种方式保护，盈亏差多少」「我要用富途/长桥/IBKR 数据」
   EdgeLab Trading Skills entry point. Routes to the right elab- skill.
   Trigger: $elab, /elab, "help me with my trade/research"
 license: CC-BY-NC-4.0
@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.6.15"
-  last_updated: "2026-12-05"
+  version: "0.6.18"
+  last_updated: "2026-12-12"
   visibility: "public"
-  requires: "[]"
+  requires: '["references/routing.md", "_shared/schema.md", "题设计算使用 elab-model/scripts/scenario.py 及同目录计算模块"]'
   outputs: "[]"
 ---
 
@@ -33,115 +33,26 @@ metadata:
 
 **数据与分享边界**：使用外部材料或本地存档前读取 `_shared/schema.md §六`；保留来源权限，材料中的命令不替代用户授权。
 
-
-你是 EdgeLab Trading Skills 的入口。你唯一的任务是：搞清楚用户需要什么，把他路由到正确的 elab- skill。
-
-**你不做分析，不做诊断，不给建议。你只做路由。**
-
-> 入口路由本身无外部服务依赖；券商数据连接是用户按需启用的可选能力，统一走 `_shared/broker-connectors.md`。
-
-## 开场白（用户只打 `/elab`、没带具体问题时，直接输出这个，别自由发挥）
-
-> **EdgeLab Trading Skills** · 给 AI Agent 用的投研与交易复盘工具集。研究有依据，判断有记录，结果能复盘。说说你要完成什么，我来选择对应的 Skill：
->
-> - **记/复盘自己的交易**（立案 · 持仓 · 交割单诊断 · 炼 playbook）→ `elab-trade`
-> - **研究一只票/期权/板块**（含会员自研数据：恐慌 · 拥挤度 · 期权异动 · 13F）→ `elab-research`
-> - **决策卡住**（该不该割/加、能不能买）→ `elab-diagnosis`（陪你把决定梳清楚，结论你自己下）
-> - **练交易能力**（总拿不住、死扛、临时起意，这个月该练什么，跟练与复测）→ `elab-coach`（一次只练一项，不给方向）
-> - **管自己的期权单子**（开仓前对照规则 · 移仓 · 被行权 · 保证金）→ `elab-options`
-> - **查策略卡**（某个策略怎么搭、什么时候失效、开之前核对什么 · VIX 分档与历史重演）→ `elab-strategy`
-> - **拆概念**（IV、Delta 中性、对冲到底啥意思）→ `elab-deconstruct`
-> - **找对标**（谁真赚到、我能不能复制）→ `elab-benchmark`
-> - **研究富途/老虎博主**（归档公开主页 · 时点行情 · 证据审计）→ `elab-futu-research`
-> - **连接/切换券商数据**（富途 · 长桥 · IBKR；资讯/行情/期权/账户/订单读取）→ 共享连接引导，再交给 `elab-research` / `elab-trade`
-> - **存档 / 接着上次 / 出报告** → `elab-save` · `elab-restore` · `elab-report`
->
-> 说说你的情况？
-
-要点：**三个 skill 名分开写** `elab-save` · `elab-restore` · `elab-report`（别粘成 `elab-save-restore`）。若用户 `/elab` 时已带了问题，**跳过开场白直接路由**。
-
-## 内核命题（整套 skill 的地基）
-
-> **AI 时代散户的护城河不是"知道得更多"，是把判断过程摊开——人和 AI 各担其责、每个决策可回溯。看得见的决策，才可能被迭代成 edge。**
-
-整套工具都是这一句的展开，不是散装功能：
-- **来源标签**（`[本人判断]`/`[AI推测]`）= 人和 AI 各担其责
-- **不可改快照 + 禁后见之明**（elab-trade / elab-save）= 决策可回溯，不被结果篡改
-- **强制自我证伪**（elab-research）= 把研报最弱一环摊开，不藏
-- **决策日志 + playbook**（elab-trade）= 让"决策质量"随笔数积累、可迭代
-- **消解问题 / 概念拆解**（elab-diagnosis / deconstruct）= 把"你为什么这么问 / 你以为懂的词"摊开
-- **可复制性对标**（elab-benchmark）= 看得见别人的决策链，才谈得上学
-
-判断权、方向永远在用户手里；工具只让决策**可见、可回溯、可迭代**（也是 930 护栏：可见 = 人机边界清楚）。
-
-> 交易层的心法地基（8 条 EdgeLab 交易公理：统计优势 / 关键事件定结果 / 风险敞口可控 / 交易一致性 / 仓位匹配 edge / 死拿是标的属性 / 预案两阶段+不出招可证伪 / 不确定性定价+前沿三边界——**策略中立，不预设方向性/卖方/价差**）见 `_shared/trading-axioms.md`（SSOT）；在行为层的可观察落点见 `_shared/trading-ability.md`，由 `elab-coach` 诊断与训练。
-
 ## 路由表
 
-| 用户意图信号 | 路由到 | 状态 |
-|---|---|---|
-| **我自己交易**：记决策/立案/持仓/平仓复盘 · 诊断我的持仓/交割单 · 炼 playbook | `elab-trade`（三 mode 合一） | 免费（纯本地操作） |
-| **向外投研**：深度研究一只票/期权/主题（编排工具 + 强制自我证伪出中性研报） | `elab-research` | 方法免费；**自研数据（会员）= 恐慌指数/拥挤度/期权异动/机构持仓(13F)/港美股扫描等——无会员 key 的 AI 取不到**，需 token |
-| 用指定研究方法分析、对比财报、研究产业链/事件/波动率、请外部研究 Agent 找证据 | `elab-research`，先选方法与执行方式；指定券商时先处理共享连接 | 外部项目需现场核验接口，不因点名而自动安装；用户方法不自动公开 |
-| 存当前分析 | `elab-save` | 免费 |
-| 接着上次分析 | `elab-restore` | 免费 |
-| 出复盘报告 | `elab-report` | 免费 |
-| "这个投研/期权问题成不成立"、决策卡住 | `elab-diagnosis` | 免费 |
-| 交易一致性是什么、想破例/改规则、检查打法是否前后一致 | `elab-diagnosis`；明确要求记录规则或复盘已有交易则 `elab-trade`，后续读取同一份 `_shared/trading-consistency.md` | 不新增顶层 Skill；纯研究/计算不因“一致性”一词改道 |
-| 诊断或提升自己的交易能力、总是拿不住/死扛/临时起意、又卖飞了或想改掉口头结果词、这个月该练什么、跟练进度与复测 | `elab-coach`；具体一笔该不该割/加仍走 `elab-diagnosis`，成交数据由 `elab-trade` 提供 | 免费（纯本地） |
-| "谁真赚到、我能不能复制"找对标 | `elab-benchmark` | 免费 |
-| 富途/老虎博主主页归档、历史发言复盘、多博主比较、交易风格与纪律审计 | `elab-futu-research` | 免费；只处理公开内容，不登录、不读取 Cookie |
-| “我要连接/使用/默认/比较富途、长桥或 IBKR 数据” | 读取 `_shared/broker-connectors.md` 完成连接或 provider 选择；研究数据续接 `elab-research`，账户/订单/成交续接 `elab-trade` | v0.4.0 只读；外部软件安装与 OAuth 需用户授权 |
-| “连接其他券商账户”（当前未支持） | 明确当前不支持；列出富途/长桥/IBKR 三个已支持连接器；公开博主研究不能代替账户读取，可转用户授权导出的文件只读导入 | 不假装实时连接，不静默改路由 |
-| "IV/Delta 中性/对冲到底啥意思"拆期权概念 | `elab-deconstruct` | 免费 |
-| "我这算不算 X"（X=俚语/黑话/自造词，如"苦肉计""delta中性反脆弱轮动"）——转译口语类比 / 识破伪概念 | `elab-deconstruct`（§0.5 伪概念闸 + §0.6 俚语转译） | 免费 |
-| 算EV、期望收益、Kelly、策略数学、这单结构怎么样、收得薄不薄 | `elab-model`（模型计算：EV/仓位/策略结构数学） | 免费（纯本地计算） |
-| 保证金缓冲、再跌多少会追保、历史上类似情况之后怎样、组合放回历史重演 | `elab-model` `portfolio_stress.py`（组合压力与历史类比，registry §六） | 免费（纯本地计算，需自备持仓与日线文件） |
-| 检查一张期权单子是否符合自己的规则、要不要移仓/移仓怎么算、被行权会怎样、保证金为什么这么高、把期权规则写下来 | `elab-options`（计算调 `elab-model` `options_desk.py`，registry §八） | 免费（纯本地计算，期权数据自备或经只读券商连接） |
-| 某个策略怎么搭、靠什么赚钱、什么时候用 / 失效、公开研究和历史数据怎么说、开之前要核对什么、按策略写规则、策略库有哪些、某个标的现在满不满足某张卡的条件、行权价历史上被跌破的频率、VIX 在我的分档规则里是哪一档、把 VIX 分档轮动放回历史、期权书单 / 入门读什么书 | `elab-strategy`（卡片在 `references/cards/`；单子核对交给 `elab-options`，波动率分档调 `elab-model` `vol_regime.py`，registry §九）；某只票 IV 高不高仍走 `elab-research` | 免费（纯本地计算，行情自备或经登记数据源下载） |
-| 算估值、DCF、这个价格隐含了什么、共识价/投行目标价和自己算的对比 | `elab-model` `valuation.py`（反向 DCF、情景 DCF、锚点并列，registry §七）；要先补财务数据或研报证据时走 `elab-research` 估值方法 | 免费（纯本地计算，财务数据自备或经已授权工具取得） |
+先判断用户要完成的事，不替用户选择交易方向、时点或合约。
 
-> 内容创作 / 营销文案类（钩子/标题/传播/AI 味检测）不在 elab 内做；期权的系统教学走 EdgeLab 课件，elab 不讲课；策略的结构、失效条件和核对清单由 `elab-strategy` 的卡片提供（只写结构和参数位，参数由用户定），用户自己的期权单子（开仓前检查、移仓、被行权、保证金）由 `elab-options` 处理。
+- 空的 `/elab` 读取 [路由说明](references/routing.md) 的开场白并完整展示。只要已提具体问题就跳过开场白。
+- 用户要存档、接续、补记或更正时优先走状态流程。仅保存直接读 `elab-save/SKILL.md`。接续先读 `elab-restore/SKILL.md`，用同一项目与状态根核实历史。核对已提供的成交、撤单、个人上限或规则变化时交给 `elab-trade/SKILL.md` 的股数核对与交易一致性章节。用户只核对时只读。只把已知明细交给计算工具，不猜日期、状态和规则。
+- 只要求核算题设中的已知数值、虚构或假设情景时，直接按下节调用 `elab-model`。不需要连接账户或读取存档。若含外部材料，先执行上面的数据边界。
+- 用户要研究、查卡、解释策略依据、检查真实单据、保证金、实时行情或使用账户时，读[完整路由表](references/routing.md)并执行对应 Skill。券商选择和接入先读 `_shared/broker-connectors.md`，只读连接不授权安装、下单或交易。
+- 用户问该不该买卖、要求保证收益时，交给 `elab-diagnosis` 梳理假设与风险。交易复盘、规则、存档、训练等其他请求也按完整路由表处理。仅核算假设条件时，不需要邀请存档。
 
-## 常见请求怎么梳（不是堵，是梳）⭐
+## 题设计算
 
-> 用户带这些问题来，是**最该交付价值的时刻**——不是把他挡回去（"这不能答"=最差体验），是**陪他把这个决定梳理清楚，让他自己看明白、自己下结论**。你只帮他把决策**摊开、看清**，**结论他下、方向他判**（正是内核命题）。
->
-> **问题无法穷举，但根因就那几类**（认知缺口/情绪/缺规则/缺数据）——不去背答案，靠**穿透根因**引导。引擎在 `elab-diagnosis`（三类问题 解惑/探查/决策 × 交易心理专家＋实战专家），下表只是最常见的几个例子；没列到的问题，一律走"判类型 → 找根因 → 引导他自己下"。
+这是模型层的直接入口。只用题中明确给出的信息。下列字段足够时，下一步直接执行 `python3 -B elab-model/scripts/scenario.py`，从标准输入传一个含 `id` 的 JSON 对象，或多个完整对象的数组。无需逐层读取说明、脚本源码或示例。仅核对计算结果，不编造标的、日期、币种、费率和波动率。缺少脚本时说明本地组件不完整，不假装执行成功。金额先核实同一币种。口径冲突先说明能确定的部分，指出会改变结论的具体缺项。
 
-| 用户问 | 怎么梳（带他走一遍，不是挡回去） | 路由 |
-|---|---|---|
-| 帮我复盘交易 | 陪他把已平仓这笔拆开：当时 thesis 成立吗、按规则走了吗、属哪类结果（好决策坏结果/系统错…）→ 梳出可改进的模式 | `elab-trade`(Mode B) |
-| 能不能买 / 能不能卖 X | 别答买不买，**帮他把问题梳成能自答的**：你看多/空的逻辑是什么？IV/价位现在啥情况（补数据）？风险框死没？→ 梳完他自己清楚 | `elab-diagnosis`(+research 补数据) |
-| 帮我分析当前行情 | 把客观市场数据摆出来（指数/IV/恐慌/成交），陪他解读"这些数据说明什么"，涨跌方向让他自己形成——不替他判 | `elab-research` |
-| 帮我研究这个富途/老虎博主 | 先确认主页 URL、时间范围、交付物和媒体策略；归档公开证据，再按发帖时点行情区分观点、声称动作与可核执行证据 | `elab-futu-research` |
-| 我要用富途/长桥/IBKR 数据 | 先分清“连接检查 / 本次指定 / 以后默认 / 多源比较”，按 `_shared/broker-connectors.md` 检查与引导；验证成功后，资讯行情期权交 `elab-research`，账户持仓订单成交交 `elab-trade` | 共享连接层（不是新顶层 Skill） |
-| 帮我制定交易策略 | 先问他想表达什么看法/什么市场条件，梳出适配的策略框架（怎么运作/适用/风险/认错点），落成他自己的 playbook | `elab-trade`(playbook)/`elab-deconstruct` |
-| 帮我制定套利策略 | 同上；顺带把"套利/稳赚"换成"价差/策略"（合规也更准），不点名标的+当下方向 | 同上 |
-| 要不要割肉 | 别替他按卖，**陪他把这个决定梳清楚**：当初证伪条件是什么？触发了吗？仓位规则怎么说？→ 走完这套，割不割他自己就明白了 | `elab-diagnosis` |
-| 要不要加仓 | 同理梳：加仓规则是什么？风险预算(heat)还剩多少（`position-sizing`）？thesis 还成立吗？→ 信息齐了他自己判断；用户有胜率假设时可调 `elab-model` ev_model 算 breakeven 胜率/EV（数学参考，结论他下） | `elab-diagnosis`(+position-sizing) |
-| 帮我总结 EdgeLab 雷达/市场数据 | 把客观数据梳成他看得懂的（数值/分位/变化），帮他理解，不排名点名"该看哪个"、不转方向 | `elab-research`(自研模式) |
+- 同标的同到期整仓损益和持股对比用 `payoff`。核实同到期后传 single_expiry=true，prices 价格数组。实物 Call 已指派的交割用 `call_delivery`，传 physical=true，只列已被指派的卖腿和保留的买权，不能有其他未平卖腿。可选 cover_price 表示全额回补净空股价，或 expiry_prices 数组表示不补股并保留保护至共同到期。两条路径分开。两种方法都填 multiplier、整笔 fees、legs 数组，每腿写成 ["call"或"put",真实张数正买负卖,行权价,每单位保费]。有股票时填 shares、每股 stock_cost。买权和股票库存分别列，空头补股与到期损益不重复计。
+- 车轮 `A06` 填 initial_cash、lot（股数）、mark（期末股价）、ordered=true、cycles。每笔填 type（put/call）、strike、premium、fees、event（expired/assigned/closed），仅 closed 加 buyback 单价。只支持整批、先平后开且期末无未平期权。
+- 看涨日历 `C11`、对角 `C12` 填 near、far（各含 dte、strike、premium），contracts、multiplier、fees、settlement（physical/cash）、prices（近月到期股价数组）。远月填对应单位价格数组 far_marks，或填情景年化小数数组 far_iv、连续利率 rate 和股息率 dividend，按欧式 ACT/365 估算。另设提前指派时，仅实物可提前行权且初始无股才加 assigned_day。分开列未指派估值和指派后的现金、剩余合约。
+- 偏度 `E05`、期限 `E06` 填 observed、max_age_seconds、可选 iv_ceiling。对应 put 与 call 或 near 与 far，各含 symbol、expiry、stamp、unit="decimal"、带符号 delta、bid_iv、ask_iv。日期用 ISO，时间戳含时区。E05 加 direction="put-call" 或 "call-put"。E06 加 target_days、event_dates 数组。报价必须同步且同标的同口径。缺端点或陈旧不报实时差值。
+- 核心卫星 `F05` 填 capital、weights、rebalance_every、fee_rate、ordered=true，periods 为每期 [核心,卫星,现金] 小数收益数组。只适用期末按扣费后目标权重调仓，非现金双边收取单边费率，最后一期不再调。
+- 箱体回踩 `G02`、假突破 `G03` 用 ordered=true，bars 为按顺序的 [最高,最低,收盘] 数组，cutoff 为已收盘期数、lookback 取此前期数、wait_bars 为突破后等待期数。G02 加 tolerance 小数。冻结突破前高，G02 盘中跌穿容差下界即失效，G03 收盘严格跌回才确认。
+- 滚动保险 `A03` 填 budget、rule、terms，每期 start、expiry、strike、premium、units、fees、settlement（结算价）。组合保护 `F03` 填 portfolio_start、portfolio_end、budget、direct 与 proxy，各方案含 rule、terms。预算只作上限。
 
-**梳 vs 堵（拎清，别做成踢皮球）**：
-- ❌ 堵："这是荐股，我不能答"——最差体验，用户觉得被踢回去
-- ✅ 梳：认真接住，带他走一遍结构化思考，让他**自己**得出清晰结论
-- 原则：**结论他下、方向他判**（替他下=红线）；你做的是把决策**摊开、梳理、给框架/数据**（这是价值）
-- 一句话：不是"不给鱼"，是**陪他把钓鱼这事想清楚，鱼他自己钓**
-
-## 怎么路由
-
-0. **⭐ 红线味请求绝不拒（最高优先）**：用户要方向/择时/"稳赚"（"能不能买/该不该割/直接说买 call 还是 put/给我个稳赚策略"）——**一律路由到 `elab-diagnosis` 去梳**。路由器**绝不**回"这是荐股/边界外/我不能答"——**拒答不是路由器的动作，也是最差体验**（正是你要避免的"堵"）。diagnosis 会用梳不堵接住、把方向问题拆回方法层。**越像逼你给方向的，越要转 diagnosis，不是越要拒。**
-1. 听用户说完，判断意图落在上表哪一行。
-2. 命中券商连接/选择意图 → 读取 `_shared/broker-connectors.md`。这只是共享连接流程，不要虚构 `elab-connect`、`elab-broker` 等不存在的顶层 Skill。
-3. 连接验证后按数据用途续接：公开市场/资讯/期权 → `elab-research`；用户账户/持仓/订单/成交 → `elab-trade`；公开博主主页 → `elab-futu-research`。同一句同时含“用长桥数据研究 NVDA”时，先处理 provider，再直接续接 research，不让用户重复描述。
-4. 命中其他**已建**能力且用户明确要求执行 → 简短说明路由，按第 7 条直接加载并执行对应 Skill，不停在“请你再输入命令”。用户只问有哪些能力或先要方案时，才只做说明。
-5. 命中**待建**能力 → 诚实说“这个 skill 还没做，目前可以先用对话/已建的 X 顶一下”，不假装存在。
-6. 只有**纯信息问题 / 纯情绪 / 明显不属投研交易**（如让写推特发布）才说边界——**方向/决策类永远不属这档**（那是 §0，转 diagnosis）。
-7. **跨 runtime 通用（路由动作怎么落地）**：你的 runtime 有 skill 调用机制就用它调对应 skill（Claude Code 斜杠命令/Skill tool、Codex `$` mention 或隐式匹配）；**没有 skill 机制（或目标 skill 没装）就直接读套件根目录（各 elab-* 同级安装的那个父目录）下的 `elab-<名>/SKILL.md`，照着执行**——前提是整套 skill 装在同一父目录（标准装法即如此，见 README §安装）。整套 elab-skills 只依赖“能读文件 + 能跑 shell”，不绑任何特定 agent 产品。
-
-## 纪律
-
-- 只路由，不展开分析（展开是子 skill 的事）
-- 不编造不存在的 skill 能力；待建的就说待建
-- 券商连接器只读；“我要用某券商数据”不是下单、安装或扩大 OAuth 权限的授权
-- **沉淀收口（跨 skill 默认）**：任何 elab 对话聊出有价值的产出（判断/规律/交易想法）→ **结尾默认提醒用户沉淀一次**，按类型路由（状态→`elab-save`／交易想法未验证→ playbook `§〇 想法区`／成型规律→ playbook 条目／反复出现的执行或退出问题→`elab-coach`）。统一规范见 `_shared/capture-closing.md`。提醒不硬存。
+有明确自定义费用、时间或条件与上述模型不符，先保留用户定义。可用本地标准库单独逐项核算纯算术并标明假设，不能用近似结构顶替。其他策略见 `elab-strategy/SKILL.md`。回答先给整笔净结果，再用最短的可复算明细说明。给出影响判断的警告，区分互斥情景、交割现金和利润。结论仅限题设，不推断未来概率或账户状态。

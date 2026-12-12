@@ -10,10 +10,10 @@ metadata:
   author: "杰尼马（EdgeLab）"
   homepage: "https://github.com/makinotes/elab-trading-skills"
   invocation: "user"
-  version: "0.7.9"
-  last_updated: "2026-10-15"
+  version: "0.9.1"
+  last_updated: "2026-12-12"
   visibility: "public"
-  requires: '["_shared/broker-connectors.md（连接券商时）", "_shared/trading-consistency.md（记录或检查交易规则时）"]'
+  requires: '["scripts/reconcile.py", "references/reconcile.md", "_shared/schema.md", "_shared/broker-connectors.md（连接券商时）", "_shared/trading-consistency.md（记录或检查交易规则时）"]'
   outputs: '["~/.elab/trades/ (决策四层结构)"]'
 ---
 
@@ -55,6 +55,10 @@ metadata:
 | 查看或诊断已有持仓、订单、成交；复盘券商直连或导出的成交 | **B 券商数据 / 交割单诊断** | `_shared/broker-connectors.md` + `references/broker-ingest.md` + `references/diagnosis-mode.md` |
 | 把攒下的规律炼成成型可复用 playbook | **C playbook 沉淀** | `references/playbook-mode.md` |
 | 模糊 | 问一句："你是要记一笔新交易、复盘历史成交、还是炼 playbook？" |
+
+## 已有记录的股数核对
+
+用户给出成交、撤单、更正或存档时先按[逐笔核对](references/reconcile.md)核对对应账户、标的、起点、时间顺序和在途风险。有明确时点或可靠顺序的完整普通股流水直接运行 `scripts/reconcile.py`。每张委托在回答中列出原量、累计成交、已撤、仍挂，再核对持股和潜在风险。明确只核对时不初始化、不保存，不因有账户别名就启动券商连接。结论给当前已确认数量、潜在缺口、改变结论的证据。个人规则按当时已确认版本与适用对象核对。股数上限按同页的个人规则说明检查每个变更点，分别报告历史超额、现在超额和在途风险。其余规则按原文复盘。
 
 ## 共享券商连接入口（只读）
 

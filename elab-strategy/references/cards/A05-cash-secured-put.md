@@ -1,7 +1,7 @@
 # A05 现金担保卖 Put（Cash-Secured Put）
 
 - 类别：A 收租、持股与现货替代 · 状态：已上线
-- 联动：规则与单子核对 → `elab-options`（`options_desk.py check / assign / margin`）；被行权后转卖 Call → A04、A06（计划中）；期权链、现金与持仓 → `_shared/broker-connectors.md`
+- 联动：规则与单子核对 → `elab-options`（`options_desk.py check / assign / margin`）；被行权后转卖 Call → [A04 备兑 Call](A04-covered-call.md)、[A06 车轮](A06-wheel.md)；期权链、现金与持仓 → `_shared/broker-connectors.md`
 
 ## 结构
 

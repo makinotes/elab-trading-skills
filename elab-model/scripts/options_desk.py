@@ -30,7 +30,7 @@ KNOWN_STRUCTURE_RULES = {"dte_min", "dte_max", "short_delta_min", "short_delta_m
                          "width_max_steps", "strike_step", "credit_to_width_max", "credit_to_width_min",
                          "avoid_earnings", "take_profit", "note"}
 KNOWN_TOP_RULES = {"source", "structures", "budget", "sell_put", "roll", "note"}
-# Index option roots that settle in cash (European style); the trade can override with "settlement".
+# Settlement method only. Exercise style must be verified separately.
 CASH_SETTLED_ROOTS = {"SPX", "SPXW", "XSP", "NDX", "NDXP", "XND", "RUT", "RUTW", "MRUT", "VIX", "VIXW", "DJX", "OEX", "XEO"}
 
 
@@ -103,6 +103,8 @@ def parse_legs(raw, name="legs", need_premium=True):
         fail(f"{name} must be a non-empty list")
     legs = []
     for i, lg in enumerate(raw):
+        if not isinstance(lg, dict):
+            fail(f"{name}[{i}] must be an object")
         t = str(lg.get("type", "")).lower()
         side = str(lg.get("side", "")).lower()
         if t not in ("put", "call", "stock"):
@@ -119,11 +121,19 @@ def parse_legs(raw, name="legs", need_premium=True):
             leg["strike"] = num(lg.get("strike"), f"{name}[{i}].strike", 0, low_open=True)
             leg["premium"] = (num(lg.get("premium"), f"{name}[{i}].premium", 0) if need_premium or lg.get("premium") is not None
                               else None)
-            leg["dte"] = None if lg.get("dte") is None else int(num(lg.get("dte"), f"{name}[{i}].dte", 0))
+            dte = lg.get("dte")
+            if dte is not None:
+                dte = num(dte, f"{name}[{i}].dte", 0)
+                if not dte.is_integer() or isinstance(lg["dte"], bool):
+                    fail(f"{name}[{i}].dte must be a whole number of days")
+                dte = int(dte)
+            leg["dte"] = dte
         leg["iv"] = None if lg.get("iv") is None else num(lg["iv"], f"{name}[{i}].iv", 0, 5, low_open=True)
         leg["delta"] = None if lg.get("delta") is None else num(lg["delta"], f"{name}[{i}].delta", -1, 1)
         leg["mark"] = None if lg.get("mark") is None else num(lg["mark"], f"{name}[{i}].mark", 0)
         legs.append(leg)
+    # Validate every command at the same boundary, including both sides of a roll.
+    common_dte(legs)
     return legs
 
 
@@ -132,9 +142,10 @@ def option_legs(legs):
 
 
 def common_dte(legs):
-    dtes = {lg["dte"] for lg in option_legs(legs)}
-    if None in dtes:
-        return None
+    opts = option_legs(legs)
+    dtes = {lg["dte"] for lg in opts}
+    if len(opts) > 1 and None in dtes:
+        fail("dte is required on every option in a multi-option position to verify a common expiry")
     if len(dtes) > 1:
         fail("legs with different expiries are not supported yet (calendars / diagonals)")
     return dtes.pop() if dtes else None
@@ -163,24 +174,41 @@ def entry_cash(legs):
 
 def payoff_profile(legs, cash_per_share):
     strikes = sorted({lg["strike"] for lg in legs if lg["strike"]})
-    top = max(strikes + [lg["premium"] for lg in legs if lg["type"] == "stock"] + [1.0]) * 3
-    points = [0.0] + strikes + [top]
+    points = [0.0] + strikes
     values = [expiry_pl(legs, p, cash_per_share) for p in points]
-    slope_up = sum(lg["sign"] * lg["ratio"] for lg in legs if lg["type"] in ("call", "stock"))
-    max_profit = None if slope_up > 1e-12 else max(values)
-    max_loss = None if slope_up < -1e-12 else min(values)
-    breakevens = []
-    for (a, va), (b, vb) in zip(zip(points, values), zip(points[1:], values[1:])):
-        if va == 0:
-            breakevens.append(a)
+    values = [0.0 if abs(x) < 1e-10 else x for x in values]
+    slope = sum(lg["sign"] * lg["ratio"] for lg in legs if lg["type"] in ("call", "stock"))
+    roots = {p for p, v in zip(points, values) if v == 0}
+    ranges = []
+
+    def flat(a, b):
+        if ranges and ranges[-1][1] == a:
+            ranges[-1][1] = b
+        else:
+            ranges.append([a, b])
+
+    for a, b, va, vb in zip(points, points[1:], values, values[1:]):
+        if va == vb == 0:
+            flat(a, b)
         elif va * vb < 0:
-            breakevens.append(a + (b - a) * (-va) / (vb - va))
-    if values[-1] == 0:
-        breakevens.append(points[-1])
-    if abs(slope_up) > 1e-12 and values[-1] * slope_up < 0:
-        breakevens.append(points[-1] - values[-1] / slope_up)
-    return dict(max_profit=max_profit, max_loss=max_loss,
-                breakevens=sorted({round(b, 4) for b in breakevens}))
+            roots.add(a + (b - a) * (-va) / (vb - va))
+    if abs(slope) <= 1e-12:
+        if values[-1] == 0:
+            flat(points[-1], None)
+    elif values[-1] * slope < 0:
+        roots.add(points[-1] - values[-1] / slope)
+    isolated = {r4(x) for x in roots if not any(a <= x and (b is None or x <= b) for a, b in ranges)}
+    return dict(max_profit=None if slope > 1e-12 else max(values),
+                max_loss=None if slope < -1e-12 else min(values),
+                breakevens=sorted(isolated),
+                breakeven_ranges=[[r4(a), r4(b)] for a, b in ranges])
+
+
+def breakeven_text(profile):
+    labels = [d_px(p) for p in profile["breakevens"]]
+    labels.extend(f"{d_px(a)} 及以上" if b is None else f"{d_px(a)} 至 {d_px(b)}（含两端）"
+                  for a, b in profile["breakeven_ranges"])
+    return "、".join(labels) or "—"
 
 
 # ------------------------------------------------------------------ Black-Scholes
@@ -254,21 +282,30 @@ def position_greeks(legs, spot, r, scale):
 
 # ------------------------------------------------------------------ structure helpers
 
-def classify(legs):
+def stock_balance(legs):
+    return sum(lg["sign"] * lg["ratio"] for lg in legs if lg["type"] == "stock")
+
+
+def call_shortfall(legs):
+    calls = sum(lg["sign"] * lg["ratio"] for lg in legs if lg["type"] == "call")
+    return max(0, -calls - stock_balance(legs)) if any(lg["type"] == "call" and lg["sign"] < 0 for lg in legs) else 0
+
+
+def classify(legs, settlement="physical"):
     opts = option_legs(legs)
     stocks = [lg for lg in legs if lg["type"] == "stock"]
     if len(opts) == 1 and not stocks:
         lg = opts[0]
         return f"{lg['side']}_{lg['type']}"
     if len(opts) == 2 and not stocks and opts[0]["type"] == opts[1]["type"] \
-            and opts[0]["sign"] != opts[1]["sign"] and opts[0]["ratio"] == opts[1]["ratio"]:
+            and opts[0]["sign"] != opts[1]["sign"] and opts[0]["ratio"] == opts[1]["ratio"] and opts[0]["strike"] != opts[1]["strike"]:
         short = next(lg for lg in opts if lg["sign"] < 0)
         long_ = next(lg for lg in opts if lg["sign"] > 0)
         if short["type"] == "put":
             return "bull_put_spread" if short["strike"] > long_["strike"] else "bear_put_spread"
         return "bear_call_spread" if short["strike"] < long_["strike"] else "bull_call_spread"
     if len(opts) == 1 and len(stocks) == 1 and opts[0]["type"] == "call" and opts[0]["sign"] < 0 \
-            and stocks[0]["sign"] > 0:
+            and stocks[0]["sign"] > 0 and stocks[0]["ratio"] >= opts[0]["ratio"] and settlement == "physical":
         return "covered_call"
     return "custom"
 
@@ -280,7 +317,7 @@ STRUCTURE_CN = dict(bull_put_spread="牛市看跌价差（BPS）", bear_put_spre
 
 def vertical_width(legs):
     opts = option_legs(legs)
-    if len(opts) == 2 and opts[0]["type"] == opts[1]["type"]:
+    if classify(legs) in ("bull_put_spread", "bear_put_spread", "bull_call_spread", "bear_call_spread"):
         return abs(opts[0]["strike"] - opts[1]["strike"])
     return None
 
@@ -290,24 +327,25 @@ def margin_estimate(legs, spot, structure):
     opts = option_legs(legs)
     credit = entry_cash(legs)
     if structure in ("bull_put_spread", "bear_call_spread"):
-        w = vertical_width(legs)
-        return dict(requirement=w, basis="价宽", formula=f"价宽 {d_px(w)}（最大亏损是价宽减去收到的 {d_px(credit)}）",
+        width, qty = vertical_width(legs), opts[0]["ratio"]
+        w = width * qty
+        return dict(requirement=w, basis="价宽", formula=f"价宽 {d_px(width)} × 配比 {qty:g}（再减净收 {d_px(credit)} 得最大亏损）",
                     max_loss_basis=w - credit)
     if structure in ("bear_put_spread", "bull_call_spread", "long_put", "long_call"):
         return dict(requirement=-credit, basis="付出的权利金", formula=f"付出的权利金 {d_px(-credit)}")
     if structure == "short_put":
-        k, p = opts[0]["strike"], opts[0]["premium"]
+        k, p, qty = opts[0]["strike"], opts[0]["premium"], opts[0]["ratio"]
         otm = max(spot - k, 0.0)
         naked = p + max(0.20 * spot - otm, 0.10 * k)
-        return dict(requirement=naked, basis="Reg-T 裸卖口径",
-                    formula=f"权利金 {d_px(p)} + max(20% × 现价 {d_px(spot)} − 价外 {d_px(otm)}，10% × 行权价 {d_px(k)})",
-                    cash_secured=k - p)
+        return dict(requirement=naked * qty, basis="Reg-T 裸卖口径",
+                    formula=f"配比 {qty:g} × (权利金 {d_px(p)} + max(20% × 现价 {d_px(spot)} − 价外 {d_px(otm)}，10% × 行权价 {d_px(k)}))",
+                    cash_secured=(k - p) * qty)
     if structure == "short_call":
-        k, p = opts[0]["strike"], opts[0]["premium"]
+        k, p, qty = opts[0]["strike"], opts[0]["premium"], opts[0]["ratio"]
         otm = max(k - spot, 0.0)
         naked = p + max(0.20 * spot - otm, 0.10 * spot)
-        return dict(requirement=naked, basis="Reg-T 裸卖口径",
-                    formula=f"权利金 {d_px(p)} + max(20% × 现价 {d_px(spot)} − 价外 {d_px(otm)}，10% × 现价)")
+        return dict(requirement=naked * qty, basis="Reg-T 裸卖口径",
+                    formula=f"配比 {qty:g} × (权利金 {d_px(p)} + max(20% × 现价 {d_px(spot)} − 价外 {d_px(otm)}，10% × 现价))")
     if structure == "covered_call":
         return dict(requirement=0.0, basis="正股覆盖", formula="已持有正股覆盖，期权本身不另占保证金")
     return None
@@ -343,7 +381,7 @@ def settlement_of(cfg):
 def settlement_warnings(t, warnings):
     s, how = t["settlement"]
     if how == "root":
-        warnings.append(f"按代码 {t['name']} 判断为现金结算、欧式（到期前不会被提前行权），以合约说明为准")
+        warnings.append(f"按代码 {t['name']} 判断为现金结算，行权方式另查合约说明")
     elif how == "index_unknown":
         warnings.append("指数期权常见现金结算（如 SPX），也有实物交割的指数 ETF 期权（如 SPY）；没给结算方式，这里按实物交割算，请确认")
     return s
@@ -356,18 +394,20 @@ def rate_of(t, warnings):
     return num(t["rate"], "rate", -0.1, 0.5)
 
 
-def legs_rows(legs):
+def legs_table(legs, trade):
     rows = []
     for lg in legs:
         side = "买入" if lg["sign"] > 0 else "卖出"
+        qty = lg["ratio"] * trade["contracts"]
         if lg["type"] == "stock":
-            rows.append([f"{side}正股", "—", d_px(lg["premium"]), "—", "—", "—"])
+            rows.append([f"{side}正股", f"{lg['ratio']:g}", f"{d_money(qty * trade['mult'])} 股", "—", d_px(lg["premium"]), "—", "—", "—"])
         else:
-            rows.append([f"{side}{'看涨' if lg['type'] == 'call' else '看跌'}", d_px(lg["strike"]), d_px(lg["premium"]),
+            rows.append([f"{side}{'看涨' if lg['type'] == 'call' else '看跌'}", f"{lg['ratio']:g}", f"{d_money(qty)} 张",
+                         d_px(lg["strike"]), d_px(lg["premium"]),
                          "—" if lg["dte"] is None else f"{lg['dte']} 天",
                          "—" if lg["delta"] is None else f"{lg['delta']:+.2f}",
                          "—" if lg["iv"] is None else d_pct(lg["iv"])])
-    return rows
+    return md_table(["腿", "每组配比", "实际数量", "行权价", "权利金或股价", "到期", "Delta", "IV"], rows)
 
 
 def grid_md(cols, rows):
@@ -377,7 +417,7 @@ def grid_md(cols, rows):
 
 
 def profile_rows(prof, scale, credit):
-    be = "、".join(d_px(b) for b in prof["breakevens"]) or "—"
+    be = breakeven_text(prof)
     return [["收付（整笔）", f"{'收到' if credit >= 0 else '付出'} {d_money(abs(credit) * scale)}"],
             ["到期最多赚", d_money(None if prof["max_profit"] is None else prof["max_profit"] * scale)],
             ["到期最多亏", d_money(None if prof["max_loss"] is None else -prof["max_loss"] * scale)],
@@ -393,7 +433,7 @@ def cmd_check(args):
     if any(lg["sign"] < 0 for lg in option_legs(t["legs"])):
         settlement_warnings(t, warnings)
     legs, spot, scale = t["legs"], t["spot"], t["scale"]
-    structure = classify(legs)
+    structure = classify(legs, t["settlement"][0])
     credit = entry_cash(legs)
     prof = payoff_profile(legs, credit)
     dte = common_dte(legs)
@@ -401,6 +441,9 @@ def cmd_check(args):
     margin_total = None if margin is None else margin["requirement"] * scale
     if margin is None:
         warnings.append("这个组合的保证金脚本不估，按券商显示为准")
+        shortfall = call_shortfall(legs)
+        if t["settlement"][0] == "physical" and shortfall > 0:
+            warnings.append(f"正股与买入看涨仍不足以覆盖卖出看涨，上涨方向还差 {d_money(shortfall * scale)} 股")
 
     def add(name, rule_text, actual_text, ok):
         status = "缺数据" if ok is None else ("符合" if ok else "不符合")
@@ -453,7 +496,7 @@ def cmd_check(args):
         add("价宽", txt, "—" if width is None else d_px(width),
             None if width is None or wmax is None else width <= wmax + 1e-9)
     if width and ("credit_to_width_max" in srules or "credit_to_width_min" in srules):
-        ratio = credit / width
+        ratio = credit / (width * shorts[0]["ratio"])
         lo, hi = srules.get("credit_to_width_min"), srules.get("credit_to_width_max")
         add("收到的权利金 / 价宽", f"{d_pct(lo) if lo is not None else '—'}～{d_pct(hi) if hi is not None else '—'}",
             d_pct(ratio), (lo is None or ratio >= lo) and (hi is None or ratio <= hi))
@@ -484,7 +527,7 @@ def cmd_check(args):
             kind = t["kind"]
             add("卖看跌只做指数", "只做指数", kind or "没说明标的类型", None if not kind else kind == "index")
         if sp_rules.get("size_by_cash"):
-            need = shorts[0]["strike"] * scale
+            need = shorts[0]["strike"] * shorts[0]["ratio"] * scale
             cash = acct.get("cash")
             if t["settlement"][0] == "cash":
                 add("手数按接盘现金定", f"现金结算，标的跌到 0 时最多要付 {d_money(need)}",
@@ -516,7 +559,7 @@ def cmd_check(args):
     else:
         warnings.append("没给每条腿的 IV 和到期天数，只算到期盈亏，不算持有期")
 
-    lines = [f"这是一张{STRUCTURE_CN[structure]}，{d_money(t['contracts'])} 张，"
+    lines = [f"这是一张{STRUCTURE_CN[structure]}，{d_money(t['contracts'])} 组，每组乘数 {d_money(t['mult'])}，"
              f"{'收到' if credit >= 0 else '付出'} {d_money(abs(credit) * scale)}，到期最多亏 "
              f"{d_money(None if prof['max_loss'] is None else -prof['max_loss'] * scale)}。"]
     if checks:
@@ -536,7 +579,7 @@ def cmd_check(args):
         notes.append("要看没到期前盈亏怎么变，可以再要一张持有期盈亏表")
     out["display"] = dict(
         warnings_md=md_list(warnings),
-        legs_md=md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(legs)),
+        legs_md=legs_table(legs, t),
         checks_md=md_table(["规则", "你的规则", "这张单子", "结果"],
                            [[c["rule"], c["rule_value"], c["actual"], c["status"]] for c in checks]) if checks else "- 没有可核对的规则",
         result_md=md_table(["项目", "数值"], profile_rows(prof, scale, credit)
@@ -593,27 +636,27 @@ def cmd_roll(args):
     out = dict(model="options_desk.roll", underlying=t["name"], currency=t["currency"], as_of=t["as_of"],
                net_roll_per_share=r4(net_roll), net_roll_total=r4(net_roll * scale),
                locked_pl_total=r4(locked * scale), cumulative_cash_total=r4(cumulative * scale),
-               old=dict(dte=old_dte, max_loss=r4(mloss(old_prof)), breakevens=old_prof["breakevens"]),
-               new_alone=dict(dte=new_dte, max_loss=r4(mloss(new_alone)), breakevens=new_alone["breakevens"]),
-               new_with_history=dict(max_loss=r4(mloss(new_total)), breakevens=new_total["breakevens"]),
+               old=dict(dte=old_dte, max_loss=r4(mloss(old_prof)), breakevens=old_prof["breakevens"], breakeven_ranges=old_prof["breakeven_ranges"]),
+               new_alone=dict(dte=new_dte, max_loss=r4(mloss(new_alone)), breakevens=new_alone["breakevens"], breakeven_ranges=new_alone["breakeven_ranges"]),
+               new_with_history=dict(max_loss=r4(mloss(new_total)), breakevens=new_total["breakevens"], breakeven_ranges=new_total["breakeven_ranges"]),
                days_added=None if old_dte is None or new_dte is None else new_dte - old_dte, checks=checks)
     res_rows = [["移仓净收付", f"{'收到' if net_roll >= 0 else '付出'} {d_money(abs(net_roll) * scale)}"],
                 ["平掉旧仓已实现", f"{'赚' if locked >= 0 else '亏'} {d_money(abs(locked) * scale)}"],
                 ["多拿的天数", "—" if out["days_added"] is None else f"{out['days_added']} 天"],
                 ["旧仓到期最多亏", d_money(mloss(old_prof))],
                 ["新仓算上之前所有收付，到期最多亏", d_money(mloss(new_total))],
-                ["新仓算上之前所有收付，盈亏平衡价", "、".join(d_px(b) for b in new_total["breakevens"]) or "—"]]
+                ["新仓算上之前所有收付，盈亏平衡价", breakeven_text(new_total)]]
     lines = [f"这次移仓{'收到' if net_roll >= 0 else '付出'} {d_money(abs(net_roll) * scale)}，"
              f"平掉旧仓{'赚了' if locked >= 0 else '亏了'} {d_money(abs(locked) * scale)}。",
              f"算上之前所有收付，新仓到期最多亏 {d_money(mloss(new_total))}，盈亏平衡价 "
-             f"{'、'.join(d_px(b) for b in new_total['breakevens']) or '—'}。"]
+             f"{breakeven_text(new_total)}。"]
     for c in checks:
         if c["status"] == "不符合":
             lines.append(f"「{c['rule']}」没过：{c['actual']}；你的规则是 {c['rule_value']}。")
     out["display"] = dict(
         warnings_md=md_list(warnings),
-        legs_md="旧仓\n" + md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(old))
-                + "\n\n新仓\n" + md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(new_legs)),
+        legs_md="旧仓\n" + legs_table(old, t)
+                + "\n\n新仓\n" + legs_table(new_legs, t),
         checks_md=md_table(["规则", "你的规则", "这次移仓", "结果"],
                            [[c["rule"], c["rule_value"], c["actual"], c["status"]] for c in checks]) if checks else "- 没有可核对的规则",
         result_md=md_table(["项目", "数值"], res_rows),
@@ -632,7 +675,6 @@ def cmd_assign(args):
     warnings = []
     legs, spot, scale = t["legs"], t["spot"], t["scale"]
     credit = entry_cash(option_legs(legs)) + num(cfg.get("prior_roll_cash", 0), "prior_roll_cash")
-    stock_long = sum(lg["ratio"] for lg in legs if lg["type"] == "stock" and lg["sign"] > 0)
     rows, lines = [], []
     cash = t["account"].get("cash")
     if settlement_warnings(t, warnings) == "cash":
@@ -653,71 +695,96 @@ def cmd_assign(args):
                    spot=spot, credit_per_share=r4(credit), settlement="cash", net_settlement_now=r4(net),
                    net_settlement_at_zero=r4(floor))
         out["display"] = dict(warnings_md=md_list(warnings),
-                              legs_md=md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(legs)),
+                              legs_md=legs_table(legs, t),
                               result_md=md_table(["项目", "数值"], rows),
                               notes_md=md_list(["现金结算按到期结算价计算，这里用现价示意；结算价以交易所公布为准"]),
                               lines=lines)
         out.update(warnings=warnings, units=dict(money=f"{t['currency'] or 'input_currency'}_total"))
         print(json.dumps(out, ensure_ascii=False, allow_nan=False))
         return
-    for lg in option_legs(legs):
-        if lg["sign"] > 0:
-            continue
-        shares = lg["ratio"] * scale
-        itm = (spot < lg["strike"]) if lg["type"] == "put" else (spot > lg["strike"])
-        if lg["type"] == "put":
-            need = lg["strike"] * shares
-            eff = lg["strike"] - credit / lg["ratio"]
-            protect = [x for x in option_legs(legs) if x["type"] == "put" and x["sign"] > 0]
-            rows.append(["被行权后买入", f"{d_money(shares)} 股，每股 {d_px(lg['strike'])}"])
-            rows.append(["需要的现金", d_money(need)])
-            rows.append(["算上收到的权利金，实际成本", f"每股 {d_px(eff)}"])
-            if cash is not None:
-                rows.append(["你现在的现金", d_money(cash)])
-            lines.append(f"如果被行权，要用 {d_money(need)} 买入 {d_money(shares)} 股；算上收到的权利金，实际成本每股 {d_px(eff)}。")
-            if protect:
-                lines.append(f"你还持有行权价 {d_px(protect[0]['strike'])} 的买入看跌，它还在，可以行权或卖出，最大亏损仍按价差封顶。")
-            if cash is not None and cash < need:
-                warnings.append("现金不够接盘，券商可能要求补钱或直接平仓")
-        else:
-            covered = stock_long >= lg["ratio"]
-            rows.append(["被行权后卖出", f"{d_money(shares)} 股，每股 {d_px(lg['strike'])}"])
-            if covered:
-                eff = lg["strike"] + credit / lg["ratio"]
-                rows.append(["算上收到的权利金，实际卖价", f"每股 {d_px(eff)}"])
-                lines.append(f"如果被行权，你持有的 {d_money(shares)} 股会以每股 {d_px(lg['strike'])} 卖出；算上权利金，实际卖价每股 {d_px(eff)}。")
-            else:
-                rows.append(["没有正股覆盖", f"会变成空头 {d_money(shares)} 股"])
-                lines.append(f"如果被行权，你没有正股，会变成空头 {d_money(shares)} 股，亏损在理论上没有上限。")
-                warnings.append("卖出的看涨没有正股覆盖，被行权后是空头正股")
-        rows.append(["现在是否价内", "是" if itm else "否"])
-    if not rows:
+    opts = option_legs(legs)
+    shorts = [lg for lg in opts if lg["sign"] < 0]
+    if not shorts:
         fail("no short option legs to assign")
-    if any(lg["type"] == "put" and lg["sign"] < 0 for lg in legs):
+    stock = stock_balance(legs) * scale
+    scenarios = {}
+    # A put and a call assignment are separate stress scenarios. Aggregate same-side
+    # shorts before netting inventory so no stock or protective leg gets reused.
+    for kind, label, direction in (("put", "看跌", 1), ("call", "看涨", -1)):
+        sold = [lg for lg in shorts if lg["type"] == kind]
+        if not sold:
+            continue
+        shares = sum(lg["ratio"] for lg in sold) * scale
+        gross = sum(lg["strike"] * lg["ratio"] for lg in sold) * scale
+        after = stock + direction * shares
+        if len(shorts) > 1:
+            rows.append([f"情景：卖出{label}全部被指派", "单独计算，其余卖腿不计入本次交割"])
+        for lg in sold:
+            itm = (spot - lg["strike"]) * direction < 0
+            rows.append(["被行权后买入" if kind == "put" else "被行权后卖出",
+                         f"{d_money(lg['ratio'] * scale)} 股，每股 {d_px(lg['strike'])}"])
+            rows.append(["现在是否价内", "是" if itm else "否"])
+        rows.append(["需要的现金" if kind == "put" else "交割收到的现金", d_money(gross)])
+        rows.append(["交割前 → 交割后净股数", f"{d_money(stock)} → {d_money(after)}"])
+        lines.append(f"如果卖出{label}全部被指派，{'买入' if kind == 'put' else '卖出'} {d_money(shares)} 股，"
+                     f"{'支付' if kind == 'put' else '收到'} {d_money(gross)}，交割后净持股 {d_money(after)} 股。")
+        if kind == "put" and cash is not None:
+            rows.append(["你现在的现金", d_money(cash)])
+            if cash < gross:
+                warnings.append("现金不够接盘，券商可能要求补钱或直接平仓")
+        if len(opts) == 1:
+            eff = sold[0]["strike"] - direction * credit / sold[0]["ratio"]
+            desc = "实际成本" if kind == "put" else "实际卖价"
+            rows.append([f"算上收到的权利金，{desc}", f"每股 {d_px(eff)}"])
+            lines.append(f"算上权利金，{desc}每股 {d_px(eff)}。")
+        # No assumed exercise or sale of remaining long options at assignment.
+        protection = [lg for lg in opts if lg["type"] == kind and lg["sign"] > 0]
+        protected = sum(lg["ratio"] for lg in protection) * scale
+        exposed = max(0, direction * after - protected)
+        for lg in protection:
+            rows.append([f"仍持有买入{label}", f"行权价 {d_px(lg['strike'])}，对应 {d_money(lg['ratio'] * scale)} 股"])
+        if protection:
+            lines.append(f"同到期的买入{label}仍在，对应 {d_money(protected)} 股，不自动抵消本次交割。")
+            warnings.append(f"买入{label}的保护取决于这条腿仍有效并及时处理，注意行权期限和临时资金需求")
+        if kind == "call" and after < 0:
+            rows.append(["交割后空头正股", f"{d_money(-after)} 股"])
+            if exposed > 0:
+                warnings.append(f"计入现股和买入看涨后，仍有 {d_money(exposed)} 股空头没有覆盖，上涨时亏损在理论上没有上限")
+            else:
+                warnings.append("交割后暂有空头正股，买入看涨仍提供到期保护，需核实借股和券商处置")
+        if kind == "put" and exposed > 0 and protection:
+            warnings.append(f"交割后还有 {d_money(exposed)} 股净多头未被买入看跌覆盖")
+        scenarios[kind] = dict(stock_change=r4(direction * shares), cash_flow=r4(-direction * gross),
+                               stock_before=r4(stock), stock_after=r4(after),
+                               long_option_shares=r4(protected), unprotected_shares=r4(exposed))
+    if any(lg["type"] == "put" for lg in shorts):
         warnings.append("美式期权到期前也可能被提前行权，价内越深越容易")
+    if any(lg["type"] == "call" for lg in shorts):
+        warnings.append("美式看涨可能被提前行权，请核对除息日和合约条款")
+    if len(opts) > 1:
+        rows.append(["全组合期权净收付（含以前移仓）", d_money(credit * scale)])
     out = dict(model="options_desk.assign", underlying=t["name"], currency=t["currency"], as_of=t["as_of"],
-               spot=spot, credit_per_share=r4(credit))
-    out["display"] = dict(warnings_md=md_list(warnings),
-                          legs_md=md_table(["腿", "行权价", "权利金", "到期", "Delta", "IV"], legs_rows(legs)),
+               spot=spot, credit_per_share=r4(credit), settlement="physical", scenarios=scenarios)
+    notes = (["实际成本或卖价已经计入这个仓位收到的全部权利金（含以前移仓的收付）"] if len(opts) == 1 else
+             ["仅列指派交割，不预扣保护腿价值。整笔期权净收付只列一次，不重复摊给不同卖腿。",
+              "多种指派情景分别计算，不能相加。实际可能只被指派部分合约。"])
+    out["display"] = dict(warnings_md=md_list(warnings), legs_md=legs_table(legs, t),
                           result_md=md_table(["项目", "数值"], rows),
-                          notes_md=md_list(["实际成本已经扣掉这个仓位收到的全部权利金（含以前移仓的收付）"]),
-                          lines=lines)
-    out.update(warnings=warnings, units=dict(money=f"{t['currency'] or 'input_currency'}_total"))
+                          notes_md=md_list(notes), lines=lines)
+    out.update(warnings=warnings, units=dict(money=f"{t['currency'] or 'input_currency'}_total", per_share="per_share"))
     print(json.dumps(out, ensure_ascii=False, allow_nan=False))
 
-
-# ------------------------------------------------------------------ margin
 
 def cmd_margin(args):
     t = parse_trade(load_json(args.trade))
     warnings = ["这是按 Reg-T 规则的估算；券商会按波动、集中度和账户类型上调，组合保证金账户口径也不同，以券商显示为准"]
     legs, spot, scale = t["legs"], t["spot"], t["scale"]
-    structure = classify(legs)
+    structure = classify(legs, t["settlement"][0])
     m = margin_estimate(legs, spot, structure)
     if m is None:
         fail("margin estimate is not available for this combination; use the broker's figure")
-    rows = [["结构", STRUCTURE_CN[structure]], ["算法", m["formula"]], ["每股", d_px(m["requirement"])],
-            ["整笔（× 乘数 × 张数）", d_money(m["requirement"] * scale)]]
+    rows = [["结构", STRUCTURE_CN[structure]], ["算法", m["formula"]], ["每组每股（已含配比）", d_px(m["requirement"])],
+            ["整笔（× 乘数 × 组数）", d_money(m["requirement"] * scale)]]
     lines = [f"按{' ' if m['basis'][0].isascii() else ''}{m['basis']}估，这笔大约占用 {d_money(m['requirement'] * scale)}。"]
     if "cash_secured" in m:
         rows.append(["如果按现金担保（备足接盘的钱）", d_money(m["cash_secured"] * scale)])
@@ -728,7 +795,7 @@ def cmd_margin(args):
     out = dict(model="options_desk.margin", underlying=t["name"], currency=t["currency"], structure=structure,
                margin={k: (r4(v) if isinstance(v, float) else v) for k, v in m.items()},
                margin_total=r4(m["requirement"] * scale))
-    out["display"] = dict(warnings_md=md_list(warnings), result_md=md_table(["项目", "数值"], rows),
+    out["display"] = dict(warnings_md=md_list(warnings), legs_md=legs_table(legs, t), result_md=md_table(["项目", "数值"], rows),
                           notes_md=md_list(["Reg-T 公式的意思：先按股价跌 20% 留出亏损，减掉价外的部分，最少也按行权价（卖看涨按现价）的 10% 留"]),
                           lines=lines)
     out.update(warnings=warnings, units=dict(money=f"{t['currency'] or 'input_currency'}_total"))

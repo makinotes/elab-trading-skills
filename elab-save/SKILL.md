@@ -9,10 +9,10 @@ author: 杰尼马（EdgeLab）
 homepage: https://github.com/makinotes/elab-trading-skills
 license: CC-BY-NC-4.0
 invocation: user
-version: 0.3.2
-last_updated: 2026-10-10
+version: 0.4.2
+last_updated: 2026-12-12
 visibility: public
-requires: []
+requires: ["scripts/session_store.py", "references/session-input.md", "_shared/schema.md"]
 outputs: ["~/.elab/sessions/ (存档)"]
 ---
 
@@ -120,6 +120,8 @@ sources:
 ```
 
 **来源标签强制**：每条判断标 `[本人判断]` / `[AI推测]` / `[结果回填 YYYY-MM-DD]`，区分 AI 分析与本人判断（投研必需 + 930 合规护栏，来源标签 SSOT 见 `_shared/schema.md §三`）。**Step 4 确认消息发送前同样过标签 lint（聊天可见输出与落盘文件同标准），硬检查规则见 `_shared/schema.md §三`。**
+
+**接续与持仓**：从明确旧档继续时，必须填 `previous_snapshot` 并在正文保留原档引用。记录能独立复核的最短明细。分账户别名、市场标的及开仓引用列出起点和截至时刻，按事件时间列委托、逐笔成交标识与数量、撤销余量、尚未确认项。原计划、用户确认的规则与生效范围、AI 建议分行。补录或更正写明原值、新值、证据和收到顺序，不静默改掉当时结论。缺信息标待核。不得存完整账号或原始敏感单号，必要时使用跨次一致的本地代号。
 
 ### Step 4 确认
 核对工具的成功回执与新档内容，再告诉用户项目、标题、判断数量、状态和真实文件路径；使用自定义状态根时给出带路径的接续请求，注明本机保存与同步各自结果。用户已经要求保存时直接完成，不再询问“要不要存”。接着旧档回填时保留原判断及旧档引用，另记事件日期、来源、回填结果和当前状态。

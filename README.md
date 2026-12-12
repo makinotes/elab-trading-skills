@@ -20,7 +20,7 @@
 
 当前版本以 [`_shared/SUITE_VERSION`](_shared/SUITE_VERSION) 为准；每版改了什么见 [CHANGELOG](CHANGELOG.md)，可回退版本见 [Tags](https://github.com/makinotes/elab-trading-skills/tags)。
 
-**发布状态**：本次更新为预发布。正式版与预发布的区分见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)；实际宿主行为和可选接口仍需按自身环境确认。
+[策略索引](elab-strategy/references/index.md)收录 33 张独立卡和 2 个变体。可以用同一份持仓比较不同情景，也可以换个会话接着核对逐笔成交、撤单余量和自己设定的上限。具体变化见 [Releases](https://github.com/makinotes/elab-trading-skills/releases)。
 
 **语言范围**：本页提供中英文介绍；大多数 `SKILL.md` 执行说明和各 Skill 的 README 仍以中文为主。英文提问可以尝试，但英文工作流尚未完成系统行为验收。
 
@@ -57,8 +57,8 @@
 | [elab-trade](elab-trade/README.md) | 记录交易决策，读取持仓与成交，复盘交割单并整理交易规则 | 要立案、更新判断、回填结果，或复盘自己的交易 |
 | [elab-coach](elab-coach/README.md) | 诊断六个交易能力维度，每次只开一张处方，跟练后复测；把口头结果词换成可核对的过程表述 | 总是拿不住、死扛或临时起意，想知道自己先练什么 |
 | [elab-options](elab-options/README.md) | 管你自己的期权单子：开仓前按你的规则逐条核对，算移仓、被行权和保证金 | 开 BPS / sell put 之前、快到期想移仓、担心被行权或看不懂保证金 |
-| [elab-strategy](elab-strategy/README.md) | 按编号查策略卡：结构、盈亏算法、适用与失效条件、开之前要核对的数；VIX 波动率分档与历史重演 | 想弄清某个策略怎么搭、什么时候会失效，准备按策略写自己的规则，或检验 VIX 分档规则 |
-| [elab-model](elab-model/README.md) | 用本地脚本计算期望收益、Kelly 比例、期权结构的风险收益、组合保证金压力与历史类比，以及反向 DCF、情景 DCF 与估值锚点对照 | 已有胜率、盈亏、合约参数、持仓与日线文件或财务数据，想把数学关系算清楚 |
+| [elab-strategy](elab-strategy/README.md) | 按编号查策略卡，比较整仓损益、失效条件和历史价格区间，按规则重演 VIX 分档 | 想看同一份持股用不同方式保护的代价，或核对一条策略规则 |
+| [elab-model](elab-model/README.md) | 本地计算期望收益、Kelly 比例、策略情景、组合压力、历史价格窗口、反向与情景 DCF 及估值锚点 | 已有假设、合约报价、持仓、日线或财务数据，需要核对计算过程 |
 | [elab-deconstruct](elab-deconstruct/README.md) | 解释期权与投资概念的定义、操作含义、易混点和失效条件 | 想弄懂 IV、Delta 中性、对冲，或辨别模糊术语 |
 | [elab-benchmark](elab-benchmark/README.md) | 检查交易者或策略的证据、方法与可复制条件 | 想判断某套打法值不值得学、哪些部分可以借鉴 |
 | [elab-futu-research](elab-futu-research/README.md) | 归档富途或老虎博主公开内容，按时点证据审阅观点与声称的交易 | 要研究博主历史发言、比较多人方法或整理证据 |
@@ -66,7 +66,7 @@
 | [elab-restore](elab-restore/README.md) | 找回已有存档，呈现之前的判断、待办与未解问题 | 换了会话，需要接着上次研究 |
 | [elab-report](elab-report/README.md) | 将多份已有存档按时间与主题合并为投研复盘报告 | 想整理一段时间的研究与决策变化，复核后分享 |
 
-**容易混淆的区别**：研究外部标的用 `research`；梳理眼前决策用 `diagnosis`；记录与复盘自己的交易用 `trade`。`diagnosis` 的体检一次性拆整套打法、出体检报告；`coach` 出六维能力画像、每次只开一张处方，跟练十笔或四周后复测。`strategy` 讲一个策略怎么搭、什么时候失效，`options` 核对你手上那张具体单子。`save` 保存一次进度，`restore` 找回进度，`report` 合并多次存档。
+**容易混淆的区别**：研究外部标的用 `research`；梳理眼前决策用 `diagnosis`；记录与复盘自己的交易用 `trade`。`diagnosis` 的体检一次性拆整套打法、出体检报告；`coach` 出六维能力画像、每次只开一张处方，跟练十笔或四周后复测。`strategy` 解释结构、比较方案，`options` 核对具体单子、交割和保证金。`save` 保存一次进度，`restore` 找回进度，`report` 合并多次存档。
 
 券商连接是[共享能力](_shared/broker-connectors.md)，不计入 14 个顶层 Skill。公开市场数据交给 `research`，用户账户与成交数据交给 `trade`；`futu-research` 只研究公开社区内容，**不是富途账户接口**。
 
@@ -217,7 +217,7 @@ Give each trading decision a rationale, a record, and a review. These 14 skills 
 
 The skills run inside your existing agent using `SKILL.md` instructions, scripts, and shared record formats. Available behavior depends on the host, installed tools, dependencies, and data permissions. You make the trading decisions; broker connections are read-only.
 
-**Release status:** This update is a prerelease. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for stable and preview versions; host behavior and optional integrations still need confirmation in your environment.
+The [strategy index](elab-strategy/references/index.md) covers 33 standalone cards and two variants. Compare scenarios on the same position or resume a saved project to check fills, cancellations, pending orders and personal limits. See [Releases](https://github.com/makinotes/elab-trading-skills/releases) for changes.
 
 The source is public and noncommercial use is free. One optional mode in `elab-research` reads EdgeLab's own data (a fear index and crowding radar) and needs a member token. Without a token, public data paths may be available depending on installed tools and source availability.
 
@@ -246,8 +246,8 @@ Use each skill independently or connect them through the shared record formats a
 | [`elab-trade`](elab-trade/README.md) | Log decisions before entry, update positions, diagnose broker statements, distil a playbook |
 | [`elab-coach`](elab-coach/README.md) | Diagnose six trading-ability dimensions, prescribe one rule at a time, track practice and retest; reframe outcome words into rule language |
 | [`elab-options`](elab-options/README.md) | Your own options trades: pre-trade check against your own rules, roll, assignment and margin arithmetic |
-| [`elab-strategy`](elab-strategy/README.md) | Strategy cards by ID: structure, P/L arithmetic, when it applies and when it fails, what to check before opening; VIX bands and their historical replay |
-| [`elab-model`](elab-model/README.md) | Local scripts for expected value, Kelly fraction, options structure math, portfolio margin stress, historical analogs, reverse / scenario DCF and valuation anchors |
+| [`elab-strategy`](elab-strategy/README.md) | Look up a strategy by ID, compare hedges on the same position, check failure conditions and replay VIX rules |
+| [`elab-model`](elab-model/README.md) | Local calculations for expected value, Kelly sizing, strategy scenarios, portfolio stress, historical price ranges, reverse and scenario DCF, and valuation anchors |
 | [`elab-deconstruct`](elab-deconstruct/README.md) | Break options concepts (IV, delta-neutral, hedging) down to operational atoms |
 | [`elab-benchmark`](elab-benchmark/README.md) | Check whether a trader's claimed results and method are real and reproducible |
 | [`elab-futu-research`](elab-futu-research/README.md) | Archive public Futu/Tiger blogger pages and audit claims against point-in-time prices |

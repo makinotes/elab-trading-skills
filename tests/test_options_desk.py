@@ -177,6 +177,110 @@ class OptionsDeskTests(unittest.TestCase):
         self.assertAlmostEqual(out["margin_total"], 8650)
         self.assertIn("| 如果按现金担保（备足接盘的钱） | 47,350 |", out["display"]["result_md"])
 
+    def test_scaled_vertical_is_same_position(self):
+        rules = self.dump("r.json", {"structures": {"bull_put_spread": {"credit_to_width_max": 0.3}},
+                                     "budget": {"options_margin_total": 9800}})
+        for kind in ("call", "put"):
+            pair = [dict(lg, type=kind) for lg in BPS_LEGS]
+            if kind == "call":
+                pair[0]["strike"], pair[1]["strike"] = 105, 110
+            for n, ratio in ((2, 1), (1, 2)):
+                path = self.dump("p.json", trade(contracts=n, legs=[dict(lg, ratio=ratio) for lg in pair]))
+                check = self.cli("check", "--trade", path, "--rules", rules)
+                margin = self.cli("margin", "--trade", path)
+                self.assertEqual(check["margin_total"], 1000)
+                self.assertEqual(margin["margin_total"], 1000)
+                self.assertAlmostEqual(margin["margin"]["max_loss_basis"] * n * 100, 760)
+                self.assertIn("| 到期最多亏 | 760 |", check["display"]["result_md"])
+                self.assertEqual(check["checks"][-1]["status"], "不符合")
+                if kind == "put":
+                    self.assertEqual(check["checks"][0]["actual"], "24.0%")
+                    self.assertEqual(check["checks"][0]["status"], "符合")
+
+    def test_scaled_single_short_cash_and_margin(self):
+        for kind, strike in (("put", 95), ("call", 105)):
+            path = self.dump("p.json", trade(contracts=1, account={"cash": 10000},
+                             legs=[dict(type=kind, strike=strike, side="short", premium=2, ratio=2, dte=30)]))
+            # Two units × (2 + max(20 - 5, 10)) × 100, for both examples.
+            out = self.cli("check", "--trade", path, "--rules", self.dump("r.json", RULES))
+            self.assertEqual(out["margin_total"], 3400)
+            margin = self.cli("margin", "--trade", path)
+            self.assertEqual(margin["margin_total"], 3400)
+            if kind == "put":
+                self.assertAlmostEqual(margin["margin"]["cash_secured"], 186)
+                self.assertIn("19,000", out["checks"][-1]["rule_value"])
+                self.assertEqual(out["checks"][-1]["status"], "不符合")
+
+    def test_partial_stock_coverage_and_assignment(self):
+        stock = dict(type="stock", side="long", premium=100)
+        short = dict(type="call", side="short", strike=105, premium=3, ratio=2, dte=30)
+        path = self.dump("p.json", trade(contracts=1, legs=[stock, short]))
+        out = self.cli("check", "--trade", path, "--rules", self.dump("r.json", RULES))
+        self.assertEqual(out["structure"], "custom")
+        self.assertIsNone(out["margin_total"])
+        self.assertIsNone(out["profile"]["max_loss"])
+        self.assertIn("卖出看涨 | 2 | 2 张", out["display"]["legs_md"])
+        self.assertIn("买入正股 | 1 | 100 股", out["display"]["legs_md"])
+        self.assertIn("100 股", out["display"]["warnings_md"])
+        self.assertEqual(out["checks"][0]["status"], "缺数据")
+        self.cli("margin", "--trade", path, success=False)
+        assigned = self.cli("assign", "--position", path)
+        self.assertEqual(assigned["scenarios"]["call"]["stock_after"], -100)
+        self.assertEqual(assigned["scenarios"]["call"]["cash_flow"], 21000)
+        self.assertIn("100 股空头没有覆盖", assigned["display"]["warnings_md"])
+        # Splitting two calls into separate legs cannot reuse the same stock twice.
+        split = self.dump("s.json", trade(contracts=1, legs=[stock, dict(short, ratio=1), dict(short, ratio=1)]))
+        self.assertEqual(self.cli("assign", "--position", split)["scenarios"], assigned["scenarios"])
+        full = self.dump("c.json", trade(contracts=1, legs=[dict(stock, ratio=2), short]))
+        self.assertEqual(self.cli("margin", "--trade", full)["margin_total"], 0)
+        cash = self.dump("cash.json", trade(settlement="cash", legs=[dict(stock, ratio=2), short]))
+        self.cli("margin", "--trade", cash, success=False)
+        self.assertEqual(self.cli("check", "--trade", cash)["structure"], "custom")
+
+    def test_vertical_and_condor_keep_long_wings_at_assignment(self):
+        short = dict(type="call", side="short", strike=105, premium=3, dte=45)
+        for strike in (100, 110):
+            long = dict(short, side="long", strike=strike, premium=5 if strike == 100 else 1)
+            for legs in ([short, long], [short, long] + BPS_LEGS):
+                path = self.dump("p.json", trade(contracts=1, legs=legs))
+                out = self.cli("assign", "--position", path)
+                scenario = out["scenarios"]["call"]
+                self.assertEqual(scenario["stock_after"], -100)
+                self.assertEqual(scenario["long_option_shares"], 100)
+                self.assertEqual(scenario["unprotected_shares"], 0)
+                self.assertNotIn("无上限", str(out["display"]))
+                self.assertNotIn("没有上限", str(out["display"]))
+                self.assertIn("仍持有买入看涨", out["display"]["result_md"])
+                if len(legs) == 4:
+                    self.assertEqual(out["scenarios"]["put"]["stock_after"], 100)
+                    self.assertEqual(out["scenarios"]["put"]["unprotected_shares"], 0)
+                    self.assertIn("不能相加", out["display"]["notes_md"])
+                    self.assertNotIn("实际成本", out["display"]["result_md"])
+            shortfall = self.dump("q.json", trade(contracts=1, legs=[dict(short, ratio=2), long]))
+            partial = self.cli("assign", "--position", shortfall)
+            self.assertEqual(partial["scenarios"]["call"]["unprotected_shares"], 100)
+            self.assertIn("没有上限", partial["display"]["warnings_md"])
+
+    def test_multi_leg_expiry_validation_all_commands_and_roll_sides(self):
+        valid = [dict(leg, mark=1) for leg in BPS_LEGS]
+        for first, second in ((30, 45), (None, 45), (None, None), (44.9, 44)):
+            bad = [dict(valid[0], dte=first), dict(valid[1], dte=second)]
+            path = self.dump("t.json", trade(legs=bad))
+            for cmd in ("check", "margin", "assign"):
+                self.cli(cmd, "--position" if cmd == "assign" else "--trade", path, success=False)
+            for old, new in ((bad, valid), (valid, bad)):
+                roll = self.dump("r.json", trade(legs_open=old, legs_new=new))
+                self.cli("roll", "--position", roll, success=False)
+        # A single option has no second expiry to align.
+        single = self.dump("one.json", trade(legs=[dict(valid[0], dte=None)]))
+        self.assertNotIn("holding_grid", self.cli("check", "--trade", single))
+
+    def test_cash_settlement_does_not_infer_exercise_style(self):
+        path = self.dump("cash.json", trade(underlying="OEX", contracts=1, legs=BPS_LEGS))
+        out = self.cli("assign", "--position", path)
+        self.assertEqual(out["settlement"], "cash")
+        self.assertNotIn("欧式", str(out["display"]))
+
 
 class CashSettlementTests(unittest.TestCase):
     def run_assign(self, cfg):
